@@ -70,7 +70,7 @@
     "compression": "^1.7.4",
     "cookie": "^1.1.1",
     "cookie-parser": "^1.4.6",
-    "env-paths": "^2.2.1",
+    "env-paths": "^4.0.0",
     "express": "^5.0.1",
     "http-proxy": "^1.18.1",
     "httpolyglot": "^0.1.2",
