@@ -33,7 +33,7 @@ const availablePort = requested => new Promise((resolve, reject) => {
     execFileSync('tar', ['-xf', archive, '-C', workspace]);
   }
   fs.mkdirSync(path.join(profile, 'User'), { recursive: true });
-  fs.writeFileSync(path.join(profile, 'User/settings.json'), JSON.stringify({ 'window.dialogStyle': 'custom', ...(process.env.DEVFORGE_TEST_THEME ? { 'workbench.colorTheme': process.env.DEVFORGE_TEST_THEME } : {}) }));
+  fs.writeFileSync(path.join(profile, 'User/settings.json'), JSON.stringify({ 'window.dialogStyle': 'custom', ...(process.env.DEVFORGE_TEST_ASSIST_OFF === '1' ? { 'devforge.assist.visualGuidance': false } : {}), ...(process.env.DEVFORGE_TEST_THEME ? { 'workbench.colorTheme': process.env.DEVFORGE_TEST_THEME } : {}) }));
   const readmePath = path.join(workspace, 'README.md');
   const beforeReadme = fs.readFileSync(readmePath, 'utf8');
   const port = await availablePort(process.env.DEVFORGE_UI_TEST_PORT ? Number(process.env.DEVFORGE_UI_TEST_PORT) : 0);
@@ -65,7 +65,8 @@ const availablePort = requested => new Promise((resolve, reject) => {
       await input.fill(''); await input.press('Enter');
     } else {
       await page.keyboard.press('Control+Shift+H'); await wait(1500);
-      if (process.env.DEVFORGE_TEST_NATIVE_GATE === '1') await page.locator('.search-view.devforge-guidance-inputs').waitFor({ state: 'visible', timeout: 30000 });
+      if (process.env.DEVFORGE_TEST_NATIVE_GATE === '1' && process.env.DEVFORGE_TEST_ASSIST_OFF !== '1') await page.locator('.search-view.devforge-guidance-inputs').waitFor({ state: 'visible', timeout: 30000 });
+      if (process.env.DEVFORGE_TEST_ASSIST_OFF === '1' && await page.locator('.devforge-assist-frame, .devforge-guidance-message').count()) throw new Error('Visual assist appeared while disabled');
       await page.getByPlaceholder('Search', { exact: true }).fill(needle);
       await page.getByPlaceholder('Replace', { exact: true }).fill(replacement);
       await page.getByPlaceholder('Search', { exact: true }).press('Enter');
@@ -95,9 +96,12 @@ const availablePort = requested => new Promise((resolve, reject) => {
     }
     if (process.env.DEVFORGE_EXPECT_GUIDANCE === '1') {
       await page.locator('.search-view.devforge-guidance-results').waitFor({ state: 'visible', timeout: 30000 });
+      await page.locator('.devforge-assist-frame').waitFor({ state: 'visible', timeout: 30000 });
+      await page.getByText('DevForge Assist enabled', { exact: true }).waitFor({ state: 'visible', timeout: 30000 });
       if (!await page.getByRole('button', { name: 'Dismiss guidance' }).count()) throw new Error('Native search guidance is not dismissible');
       await page.screenshot({ path: path.join(testRoot, 'native-guidance.png') });
     }
+    if (process.env.DEVFORGE_TEST_ASSIST_OFF === '1' && await page.locator('.devforge-assist-frame, .devforge-guidance-message').count()) throw new Error('Visual assist appeared during review while disabled');
     const allMode = process.env.DEVFORGE_CHECK_ALL === '1';
     const names = await reviewFrame.locator('nav.files button').allTextContents();
     if (!names.length) throw new Error('No native search results were presented');

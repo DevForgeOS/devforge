@@ -662,6 +662,12 @@ export function activate(context: vscode.ExtensionContext): DevForgeHost {
   restore(); context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(restore));
   context.subscriptions.push(host,
     vscode.commands.registerCommand('devforge.open', () => host.openExperience()),
+    vscode.commands.registerCommand('devforge.toggleVisualAssist', async () => {
+      const config = vscode.workspace.getConfiguration('devforge.assist');
+      const enabled = !config.get<boolean>('visualGuidance', true);
+      await config.update('visualGuidance', enabled, vscode.ConfigurationTarget.Global);
+      void vscode.window.showInformationMessage(`DevForge visual assist is ${enabled ? 'on' : 'off'}. Search review and approvals remain available.`);
+    }),
     vscode.commands.registerCommand('devforge.reviewFile', async (uri?: vscode.Uri) => {
       const target = uri ?? vscode.window.activeTextEditor?.document.uri;
       if (!target) { await host.openExperience(); return; }
@@ -719,9 +725,9 @@ export function activate(context: vscode.ExtensionContext): DevForgeHost {
     vscode.commands.registerCommand('devforge.pairAssistantPlugin', async () => {
       if (!vscode.workspace.isTrusted || vscode.workspace.workspaceFolders?.length !== 1) { void vscode.window.showWarningMessage('Open one trusted local project before pairing.'); return; }
       const project = vscode.workspace.workspaceFolders[0];
-      const decision = await vscode.window.showWarningMessage(`Pair local assistant clients with the project “${project.name}”? The plugin will target this project and can reopen this editor when needed. A connection key will be stored in your Codex profile. File changes still require your local confirmation.`, { modal: true }, 'Pair assistant');
+      const decision = await vscode.window.showWarningMessage(`Pair local assistant clients with the project “${project.name}”? The plugin will target this project and can reopen this editor when needed. If this project is already paired with the same key, its startup editor will be updated to this one. A connection key will be stored in your Codex profile. File changes still require your local confirmation.`, { modal: true }, 'Pair assistant');
       if (decision !== 'Pair assistant') return;
-      try { await provisionAssistantConnection(await host.pairedRelayConfig(), project.uri.fsPath); updateIndicator(); void vscode.window.showInformationMessage(`DevForge paired the assistant plugin with ${project.name}. Start a new Codex chat to connect.`); }
+      try { await provisionAssistantConnection(await host.pairedRelayConfig(), project.uri.fsPath, undefined, { allowEditorChange: true }); updateIndicator(); void vscode.window.showInformationMessage(`DevForge paired the assistant plugin with ${project.name}. Start a new Codex chat to connect.`); }
       catch (error) { void vscode.window.showWarningMessage(error instanceof Error ? error.message : 'DevForge assistant pairing failed.'); }
     }),
     vscode.commands.registerCommand('devforge.copyClaudeConfig', async () => {

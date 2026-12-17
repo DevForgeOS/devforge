@@ -128,3 +128,5 @@ without requiring repeated model calls. A user-facing ask-before-start decision,
 explicit launch provenance, and an event-driven startup readiness handshake are
 not yet implemented or verified. Do not describe automatic startup as approved
 or as event-driven.
+
+Visual Assist is controlled separately by the application setting `devforge.assist.visualGuidance` or the command **DevForge: Toggle Visual Assist**. Turning it off removes the frame and contextual guidance; it does not disable the native search review or its approval. This visual setting is not an internal diagnostics or telemetry switch.

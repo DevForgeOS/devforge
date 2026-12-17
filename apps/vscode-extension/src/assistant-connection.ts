@@ -39,7 +39,7 @@ foreach ($rule in $acl.GetAccessRules($true, $true, [System.Security.Principal.S
 }
 
 /** Provision a client connection without replacing a different pairing. */
-export async function provisionAssistantConnection(relay: { command?: string; env: Record<string, string> }, workspace: string, home = process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), options: { onlyExisting?: boolean } = {}): Promise<void> {
+export async function provisionAssistantConnection(relay: { command?: string; env: Record<string, string> }, workspace: string, home = process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), options: { onlyExisting?: boolean; allowEditorChange?: boolean } = {}): Promise<void> {
   if (!path.isAbsolute(home)) throw new Error('Codex home must be an absolute path.');
   if (!path.isAbsolute(workspace)) throw new Error('The selected project must be an absolute path.');
   const project = await realpath(workspace);
@@ -71,7 +71,7 @@ export async function provisionAssistantConnection(relay: { command?: string; en
       try { value = JSON.parse(original); } catch { throw new Error('The existing DevForge connection is invalid. It was not replaced.'); }
       if (value.version === 1 && value.file === file && value.directory === registry && value.key === key && value.workspace === project) {
         if (!editor || value.editor === editor) return;
-        if (value.editor) throw new Error('A different editor is already paired. It was not replaced.');
+        if (value.editor && (!options.allowEditorChange || options.onlyExisting)) throw new Error('A different editor is already paired. It was not replaced.');
         const temp = path.join(directory, `connection-${randomUUID()}.tmp`);
         try {
           await writeFile(temp, JSON.stringify({ ...value, editor }) + '\n', { flag: 'wx', mode: 0o600 });

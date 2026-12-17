@@ -7,7 +7,7 @@ import { McpBridge, type BridgeHost } from '../apps/vscode-extension/src/mcp-bri
 import { provisionAssistantConnection } from '../apps/vscode-extension/src/assistant-connection.js';
 import { createRequire } from 'node:module';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, writeFile, rm, mkdir, copyFile, appendFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm, mkdir, copyFile, appendFile, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const discovery = createRequire(import.meta.url)(resolve('apps/vscode-extension/src/bridge-discovery.cjs'));
@@ -167,6 +167,19 @@ test('project registry selects the right live host and fails closed for ambiguou
     await provisionAssistantConnection(relay, projectA, clientHome);
     await provisionAssistantConnection(relay, projectA, clientHome);
     await assert.rejects(() => provisionAssistantConnection({ env: { ...relay.env, DEVFORGE_PAIRING_KEY: randomBytes(32).toString('hex') } }, projectA, clientHome), /already exists/, 'Pairing never overwrites a different existing connection');
+    const oldEditor = join(dir, 'old-editor.exe'), newEditor = join(dir, 'new-editor.exe');
+    await writeFile(oldEditor, 'old'); await writeFile(newEditor, 'new');
+    await provisionAssistantConnection({ ...relay, command: oldEditor }, projectA, clientHome);
+    const connectionFile = join(clientHome, 'devforge', 'connection.json');
+    const originalConnection = await readFile(connectionFile, 'utf8');
+    await assert.rejects(() => provisionAssistantConnection({ ...relay, command: newEditor }, projectA, clientHome, { onlyExisting: true }), /different editor/);
+    await assert.rejects(() => provisionAssistantConnection({ ...relay, command: newEditor }, projectA, clientHome), /different editor/);
+    await assert.rejects(() => provisionAssistantConnection({ command: newEditor, env: { ...relay.env, DEVFORGE_PAIRING_KEY: randomBytes(32).toString('hex') } }, projectA, clientHome, { allowEditorChange: true }), /already exists/);
+    assert.equal(await readFile(connectionFile, 'utf8'), originalConnection);
+    await provisionAssistantConnection({ ...relay, command: newEditor }, projectA, clientHome, { allowEditorChange: true });
+    const updatedConnection = JSON.parse(await readFile(connectionFile, 'utf8'));
+    assert.equal(updatedConnection.editor, await realpath(newEditor));
+    assert.equal(updatedConnection.key, key);
     const pluginEnv: Record<string, string> = { ...env, CODEX_HOME: clientHome };
     delete pluginEnv.DEVFORGE_DISCOVERY_DIR; delete pluginEnv.DEVFORGE_PAIRING_KEY;
     const pluginClient = new Client({ name: 'assistant-plugin-test', version: '1' });

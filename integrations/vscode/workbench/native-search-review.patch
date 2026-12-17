@@ -312,7 +312,7 @@ index cae7e01c..348d414e 100644
  
  	if (!focusElement || (focusElement && !arrayContainsElementOrParent(focusElement, elementsToReplace)) || (isSearchResult(focusElement))) {
 diff --git a/src/vs/workbench/contrib/search/browser/searchView.ts b/src/vs/workbench/contrib/search/browser/searchView.ts
-index 15a33757..44466415 100644
+index 15a33757..36b0b0c7 100644
 --- a/src/vs/workbench/contrib/search/browser/searchView.ts
 +++ b/src/vs/workbench/contrib/search/browser/searchView.ts
 @@ -86,6 +86,7 @@ import { INotebookFileInstanceMatch, isIMatchInNotebook } from './notebookSearch
@@ -342,7 +342,19 @@ index 15a33757..44466415 100644
  		@ISearchViewModelWorkbenchService private readonly searchViewModelWorkbenchService: ISearchViewModelWorkbenchService,
  		@IContextKeyService contextKeyService: IContextKeyService,
  		@IReplaceService private readonly replaceService: IReplaceService,
-@@ -416,6 +422,279 @@ export class SearchView extends ViewPane {
+@@ -312,6 +318,11 @@ export class SearchView extends ViewPane {
+ 		this._register(this.folderLocationService.onDidChangeLocation(() => this.onDidChangeFolderLocation()));
+ 		this._register(this.searchHistoryService.onDidClearHistory(() => this.clearHistory()));
+ 		this._register(this.configurationService.onDidChangeConfiguration(e => this.onConfigurationUpdated(e)));
++		this._register(this.configurationService.onDidChangeConfiguration(e => {
++			if (e.affectsConfiguration('devforge.assist.visualGuidance') && this.configurationService.getValue<boolean>('devforge.assist.visualGuidance') === false) {
++				this.devforgeShowGuidance('clear');
++			}
++		}));
+ 
+ 		const updateChangedFilesToggleEnabled = () => {
+ 			const hasChanges = [...this.scmService.repositories].some(
+@@ -416,6 +427,279 @@ export class SearchView extends ViewPane {
  		return this.viewModel && this.viewModel.searchResult;
  	}
  
@@ -353,7 +365,7 @@ index 15a33757..44466415 100644
 +		workbench?.querySelector('.devforge-assist-frame')?.remove();
 +		this.container.classList.remove('devforge-guidance-inputs', 'devforge-guidance-results');
 +		this.container.querySelector('.devforge-guidance-message')?.remove();
-+		if (phase === 'clear') { this.reLayout(); return true; }
++		if (phase === 'clear' || this.configurationService.getValue<boolean>('devforge.assist.visualGuidance') === false) { this.reLayout(); return phase === 'clear'; }
 +		if (workbench) {
 +			const frame = this.container.ownerDocument.createElement('div');
 +			frame.className = 'devforge-assist-frame';
@@ -622,7 +634,7 @@ index 15a33757..44466415 100644
  	get model(): ISearchModel {
  		return this.viewModel;
  	}
-@@ -860,6 +1139,12 @@ export class SearchView extends ViewPane {
+@@ -860,6 +1144,12 @@ export class SearchView extends ViewPane {
  		if (this.viewModel.searchResult.count() === 0) {
  			return;
  		}
@@ -635,7 +647,7 @@ index 15a33757..44466415 100644
  
  		const occurrences = this.viewModel.searchResult.count();
  		const fileCount = this.viewModel.searchResult.fileCount();
-@@ -1426,7 +1711,9 @@ export class SearchView extends ViewPane {
+@@ -1426,7 +1716,9 @@ export class SearchView extends ViewPane {
  
  		const widgetHeight = dom.getTotalHeight(this.searchWidgetsContainerElement);
  		const messagesHeight = dom.getTotalHeight(this.messagesElement);
@@ -646,7 +658,7 @@ index 15a33757..44466415 100644
  	}
  
  	protected override layoutBody(height: number, width: number): void {
-@@ -1639,10 +1926,11 @@ export class SearchView extends ViewPane {
+@@ -1639,10 +1931,11 @@ export class SearchView extends ViewPane {
  		if (options.triggeredOnType && !this.searchConfig.searchOnType) { return; }
  
  		if (!this.pauseSearching) {
@@ -659,7 +671,7 @@ index 15a33757..44466415 100644
  			}, delay);
  		}
  	}
-@@ -1655,7 +1943,12 @@ export class SearchView extends ViewPane {
+@@ -1655,7 +1948,12 @@ export class SearchView extends ViewPane {
  		return this.inputPatternIncludes.getValue().trim();
  	}
  
@@ -673,7 +685,7 @@ index 15a33757..44466415 100644
  		if (!(this.searchWidget.searchInput?.inputBox.isInputValid())) {
  			return;
  		}
-@@ -1674,6 +1967,7 @@ export class SearchView extends ViewPane {
+@@ -1674,6 +1972,7 @@ export class SearchView extends ViewPane {
  		const useExcludesAndIgnoreFiles = this.inputPatternExcludes.useExcludesAndIgnoreFiles();
  		const onlySearchInOpenEditors = this.inputPatternIncludes.onlySearchInOpenEditors();
  		const onlySearchInChangedFiles = this.inputPatternIncludes.onlySearchInChangedFiles();
@@ -681,7 +693,7 @@ index 15a33757..44466415 100644
  
  		if (contentPattern.length === 0) {
  			this.clearSearchResults(false);
-@@ -1756,7 +2050,7 @@ export class SearchView extends ViewPane {
+@@ -1756,7 +2055,7 @@ export class SearchView extends ViewPane {
  				this.tree.collapse(this.searchResult.aiTextSearchResult);
  			}
  
@@ -690,7 +702,7 @@ index 15a33757..44466415 100644
  
  			if (!preserveFocus) {
  				this.searchWidget.focus(false, undefined, true); // focus back to input field
-@@ -1790,7 +2084,7 @@ export class SearchView extends ViewPane {
+@@ -1790,7 +2089,7 @@ export class SearchView extends ViewPane {
  		});
  	}
  
@@ -699,7 +711,7 @@ index 15a33757..44466415 100644
  		this.addToSearchHistoryDelayer.trigger(() => {
  			this.searchWidget.searchInput?.onSearchSubmit();
  			this.inputPatternExcludes.onSearchSubmit();
-@@ -1803,7 +2097,7 @@ export class SearchView extends ViewPane {
+@@ -1803,7 +2102,7 @@ export class SearchView extends ViewPane {
  		}
  
  		this.currentSearchQ = this.currentSearchQ
@@ -708,7 +720,7 @@ index 15a33757..44466415 100644
  			.then(() => undefined, () => undefined);
  	}
  
-@@ -2039,7 +2333,8 @@ export class SearchView extends ViewPane {
+@@ -2039,7 +2338,8 @@ export class SearchView extends ViewPane {
  		});
  	}
  
@@ -718,7 +730,7 @@ index 15a33757..44466415 100644
  		let progressComplete: () => void;
  		this.progressService.withProgress({ location: this.getProgressLocation(), delay: triggeredOnType ? 300 : 0 }, _progress => {
  			return new Promise<void>(resolve => progressComplete = resolve);
-@@ -2077,14 +2372,18 @@ export class SearchView extends ViewPane {
+@@ -2077,14 +2377,18 @@ export class SearchView extends ViewPane {
  			this.getKeywordSuggestions();
  		}
  
