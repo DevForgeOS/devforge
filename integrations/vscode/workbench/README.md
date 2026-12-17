@@ -13,12 +13,32 @@ extension alone does not enable this feature. A modified Code - OSS build is
 required for this implementation. The existing extension find-and-replace
 experience remains separate and is not removed by this patch.
 
+The native capture gate requires completion of the current search generation
+and matching search inputs before producing a review. Optional match indexes
+crossing the extension-host boundary may arrive as `null`; the workbench treats
+that as omitted while still validating supplied indexes. On 15 December 2026,
+the packaged internal editor passed selected-file, all-file (102 files), and
+cancel-confirmation checks against a disposable archive of this repository.
+Those checks do not prove a live Codex-to-editor audit or token savings.
+In a later live Codex review, the approved one-match edit was saved but the
+result was reported as a verification failure: the editor had already removed
+the last result before the review attempted to remove it again. The workbench
+now checks which reviewed results remain before removing them, then verifies
+the resulting content. The single-match regression passed in both development
+and packaged editors; the corrected package still requires a new live review.
+
 For local Windows development, after building the source and extension, run
 `./integrations/vscode/workbench/start-dev-editor.ps1 -CodeOssRoot <source-checkout> -Workspace <project>`
 from PowerShell. The launcher uses an isolated profile in `work/` and loads the
 development extension; it does not install a release or alter the existing VS
-Code profile. In the window, use VS Code's Find and Replace and choose
-**DevForge: Review Current VS Code Search** from the command palette. This
+Code profile. With `devforge.guidedSearch.enabled` on, Ctrl+Shift+H opens the
+native Search view with guidance. Its Replace All action and native result-tree
+replacement actions open the DevForge review before making changes. The review
+currently presents the complete search and allows approval per match, per file,
+or for all files. Starting from a single result selects that match. The setting
+can be disabled to use the usual workbench actions. Editor-local replacement and
+other tools are outside this search-view gate. The single-match path has been
+compiled but has not yet been demonstrated end to end. This
 development launcher is not a packaged product. Use `-ElectronExecutable` if
 the matching downloaded Electron executable is outside the source checkout.
 
@@ -46,6 +66,13 @@ in an isolated checkout. Build and run the
 DevForge extension against that workbench using an isolated profile before
 considering distribution. Preserve Microsoft's MIT license and copyright
 notice; see `LICENSE.vscode.txt` and the repository's `THIRD_PARTY_NOTICES`.
+
+For a separate Windows packaging output, the optional `package-output-root.patch`
+adds `DEVFORGE_PACKAGE_OUTPUT_ROOT` to the pinned upstream packaging task. Set it
+to a new directory before running the Windows package task to preserve an earlier
+`VSCode-win32-x64` build. The native workbench patch also adds dismissible guidance
+around the actual Search view. It does not yet highlight the activity-bar icon,
+and assistant-client installation remains separate.
 
 For the visual end-to-end check on Windows, set `DEVFORGE_VSCODE_DEV_ROOT` to
 the built checkout and run `node tests/vscode/native-review-visual.cjs` from the
@@ -82,3 +109,22 @@ To run the visual check on an assembled package, set
 The check uses its own portable profile and does not use the evaluation build's
 profile. Do not distribute this internal package without a separate dependency
 and licensing review.
+
+### Live guided input (internal Code - OSS build)
+
+The separate guide sends debounced Find and Replace text to the patched native
+Search view while the person types, without simulating keys or applying edits.
+The workbench command updates VS Code's search parameters and preserves focus.
+The guide reports when the workbench accepts an update and displays an error if
+mirroring is unavailable. Existing native search text is left alone until the
+person types or a guide is opened with explicit initial values. Folder or file
+scope is validated and applied when the preview is requested. The guide-to-editor
+direction is implemented; changes typed directly into native search are not yet
+mirrored back to the guide. The person still reviews and confirms replacements.
+
+The local assistant relay currently attempts automatic editor startup when it
+cannot find the paired workspace; it waits for an authenticated announcement
+without requiring repeated model calls. A user-facing ask-before-start decision,
+explicit launch provenance, and an event-driven startup readiness handshake are
+not yet implemented or verified. Do not describe automatic startup as approved
+or as event-driven.

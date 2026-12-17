@@ -14,7 +14,7 @@ if ([editor, extension].some(source => output === source || output.startsWith(so
 await stat(join(editor, 'Code - OSS.exe'));
 await stat(join(editor, 'resources', 'app', 'out', 'vs', 'code', 'electron-browser', 'workbench', 'workbench.html'));
 const workbench = await readFile(join(editor, 'resources', 'app', 'out', 'vs', 'workbench', 'workbench.desktop.main.js'), 'utf8');
-if (!workbench.includes('devforge.nativeSearch.capture')) throw new Error('The packaged editor does not contain the DevForge native-search integration.');
+if (!['devforge.nativeSearch.capture', 'devforge.nativeSearch.guidance'].every(command => workbench.includes(command))) throw new Error('The packaged editor does not contain the current DevForge native-search and guidance integration.');
 const manifest = JSON.parse(await readFile(join(extension, 'package.json'), 'utf8'));
 if (manifest.publisher !== 'EonsofStupid' || manifest.name !== 'devforge-internal') throw new Error('Expected the DevForge internal extension.');
 await stat(join(extension, 'dist', 'extension.cjs'));
@@ -22,5 +22,5 @@ await mkdir(output); // Deliberately fails if the destination already exists.
 await cp(editor, output, { recursive: true, errorOnExist: true, force: false });
 await cp(extension, join(output, 'resources', 'app', 'extensions', 'devforge-internal'), { recursive: true, errorOnExist: true, force: false });
 await mkdir(join(output, 'data')); // Code - OSS portable mode uses its own profile.
-await writeFile(join(output, 'DEVFORGE-LOCAL-BUILD.txt'), `DevForge internal evaluation build ${manifest.version}\r\n\r\nOpen Code - OSS.exe, then open a trusted local project.\r\nUse Ctrl+Shift+H, enter a search and replacement, and run\r\nDevForge: Review Current VS Code Search from the command palette.\r\n\r\nThis unsigned local build is not a public release. Its data folder keeps\r\nits settings and extensions separate from an existing VS Code installation.\r\nAI-client connection and token savings are not yet established by this build.\r\n`);
+await writeFile(join(output, 'DEVFORGE-LOCAL-BUILD.txt'), `DevForge internal evaluation build ${manifest.version}\r\n\r\nOpen Code - OSS.exe, then open a trusted local project.\r\nUse Ctrl+Shift+H, enter a search and replacement, then choose the native\r\nReplace All control to review proposed changes before applying them.\r\n\r\nThis unsigned local build is not a public release. Its data folder keeps\r\nits settings and extensions separate from an existing VS Code installation.\r\nLive assistant-chat integration and token savings are not yet established.\r\n`);
 console.log(`Assembled local internal build: ${output}`);

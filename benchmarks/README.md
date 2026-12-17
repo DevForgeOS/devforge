@@ -6,6 +6,23 @@ No token-saving percentage is claimed. Compact outputs and a single discoverable
 tool reduce payload surface by design, but actual model tokens and task success
 must be measured. Bytes are not tokens.
 
+The internal dashboard's recording control pauses new local diagnostic events
+and relay measurements. Previous events remain in local SQLite history; writes
+already queued may finish. The latest native search review shows recorded preview,
+audit, decision and replacement events when present. Its review interval includes
+assistant work and human waiting; the interval from replacement request through
+verification includes the local confirmation. Neither is model execution time.
+Recording can be resumed per workspace. This is not a client authorization or
+role-based access control mechanism.
+
+OpenAI documents provider usage in `codex exec --json` turn-completion events:
+[Testing Agent Skills Systematically with Evals](https://developers.openai.com/blog/eval-skills).
+That is a possible source for a separately authorized benchmark runner; this
+editor's MCP connection does not receive those events from the existing desktop
+chat. The internal diagnostics must continue to show token usage as unavailable
+until a real, attributable usage source is connected. A token count alone is
+not a bill or a measured savings comparison.
+
 Use pinned repositories and equivalent tasks: reference discovery, same-file
 semantic rename, cross-file rename (currently unsupported), literal replacement,
 import-aware move (currently unsupported), and diagnostics after an edit. Include

@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { getInteraction, interactionIds, type InteractionId } from '../../../packages/interaction/catalog.js';
-import { McpBridge } from './mcp-bridge.js';
+import { McpBridge, nativeFailure } from './mcp-bridge.js';
 import { StandaloneGuidance, type StandaloneDocument } from './standalone.js';
 import { BridgePairing } from './bridge-pairing.js';
 import { WorkspaceReplace } from './workspace-replace.js';
@@ -13,6 +13,8 @@ import { WorkflowDiagnostics } from './devtools/workflow-diagnostics.js';
 import { previewNudge } from '../../../packages/interaction/preview-nudge.js';
 import { isPrivateWorkspacePath } from './private-workspace.js';
 import { NativeSearchReview } from './native-search/review.js';
+import { NativeSearchGuidance } from './native-search/guidance.js';
+import { provisionAssistantConnection } from './assistant-connection.js';
 
 declare const DEVFORGE_INTERNAL: boolean;
 
@@ -36,6 +38,8 @@ export class DevForgeHost implements vscode.Disposable {
   private readonly workspaceReplace = new WorkspaceReplace();
   private readonly standaloneWorkspaceReplace = new WorkspaceReplace();
   private readonly nativeSearchReview: NativeSearchReview;
+  private readonly nativeSearchGuidance: NativeSearchGuidance;
+  private readonly searchLifecycle = new vscode.EventEmitter<'ready' | 'cancelled'>();
   private readonly diffContent = new Map<string, string>();
   private pendingReplace?: Awaited<ReturnType<WorkspaceReplace['create']>>;
   private replaceScan?: AbortController;
@@ -43,11 +47,16 @@ export class DevForgeHost implements vscode.Disposable {
   private replaceOutcome: Record<string, unknown> = { status: 'idle' };
   private readonly pairing: BridgePairing;
   private readonly diagnostics?: WorkflowDiagnostics;
+  readonly openDeveloperDiagnostics?: () => Promise<Record<string, unknown>>;
   private diagnosticRun?: { id: string; started: number; previewId?: string };
   private previewNudgeActive = false;
   constructor(private readonly context: vscode.ExtensionContext) {
-    this.nativeSearchReview = new NativeSearchReview(context, (query, replacement, scope) => this.searchInWorkspace(query, replacement, scope));
-    if (DEVFORGE_INTERNAL) this.diagnostics = new WorkflowDiagnostics(context);
+    this.nativeSearchReview = new NativeSearchReview(context, (query, replacement, scope) => this.searchInWorkspace(query, replacement, scope), (id, phase, outcome, started) => this.diagnostics?.record(id, phase, outcome, started), () => this.searchLifecycle.fire('ready'));
+    this.nativeSearchGuidance = new NativeSearchGuidance(fields => this.startLocalNativeSearchReview(fields.query, fields.replacement, fields.scope), () => this.searchLifecycle.fire('cancelled'));
+    if (DEVFORGE_INTERNAL) {
+      this.diagnostics = new WorkflowDiagnostics(context);
+      this.openDeveloperDiagnostics = async () => (await this.diagnostics!.open()) ? { status: 'shown' } : { status: 'unavailable', reason: 'diagnostics_window_unavailable' };
+    }
     context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider('devforge-preview', {
       provideTextDocumentContent: uri => this.diffContent.get(uri.toString()) ?? ''
     }));
@@ -325,7 +334,14 @@ export class DevForgeHost implements vscode.Disposable {
   private traceWorkflow(phase: string, outcome: string): void {
     if (this.diagnosticRun) this.diagnostics?.record(this.diagnosticRun.id, phase, outcome, this.diagnosticRun.started);
   }
-  openWorkflowDiagnostics(): void { this.diagnostics?.open(); }
+  openWorkflowDiagnostics(): void { void this.diagnostics?.open(); }
+  internalDiagnosticsEnabled(): boolean { return !!this.diagnostics; }
+  diagnosticRecordingEnabled(): boolean { return this.diagnostics?.isRecording() ?? false; }
+  developerMeasurements(): Record<string, unknown> { this.updateWorkflowConnection(); return this.diagnostics?.snapshot() ?? { status: 'unavailable' }; }
+  async developerDiagnosticEvents(limit: number, offset: number): Promise<Record<string, unknown>> { return this.diagnostics?.diagnosticEvents(limit, offset) ?? { status: 'unavailable' }; }
+  toggleWorkflowDiagnostics(): void { this.diagnostics?.toggle(); }
+  updateWorkflowConnection(): void { this.diagnostics?.updateConnection(this.bridge.stats()); }
+  recordBridgeEvent(runId: string, phase: string, outcome: string, started: number, elapsedMs?: number): void { this.diagnostics?.record(runId, phase, outcome, started, undefined, elapsedMs); }
   async replayPreviewGuidance(): Promise<void> { await this.diagnostics?.replay(); }
   workspaceReplaceStatus(id: string): Record<string, unknown> {
     return this.replaceOutcome.previewId === id ? { ...this.replaceOutcome, requestId: id } : { status: 'unknown', requestId: id };
@@ -335,11 +351,55 @@ export class DevForgeHost implements vscode.Disposable {
     return { ...result, requestId: result.previewId };
   }
 
-  async requestNativeSearchReview(query: string, replacement: string, scope = ''): Promise<Record<string, unknown>> {
-    return this.nativeSearchReview.start(query, replacement, scope);
+  projectIdentity(): { name: string } | undefined {
+    const folders = vscode.workspace.workspaceFolders;
+    return folders?.length === 1 && folders[0].uri.scheme === 'file' ? { name: folders[0].name } : undefined;
   }
+
+  async requestNativeSearchReview(query: string, replacement: string, scope = ''): Promise<Record<string, unknown>> {
+    if (this.diagnostics) { this.diagnosticRun = { id: randomUUID(), started: Date.now() }; this.traceWorkflow('Native search requested', 'started'); }
+    if (!await this.nativeSearchReviewAvailable()) await vscode.commands.executeCommand('workbench.action.replaceInFiles');
+    if ((await vscode.commands.getCommands(true)).includes('devforge.nativeSearch.focusEditor')) await vscode.commands.executeCommand('devforge.nativeSearch.focusEditor');
+    try { const outcome = await this.nativeSearchReview.start(query, replacement, scope); this.traceWorkflow('Native search review', outcome.status === 'awaiting_review' ? 'ready for review' : 'not ready'); return outcome; }
+    catch (error) { this.traceWorkflow('Native search review', 'failed'); throw error; }
+  }
+  async startLocalNativeSearchReview(query: string, replacement: string, scope = ''): Promise<Record<string, unknown>> { return this.nativeSearchReview.start(query, replacement, scope, false); }
+  async nativeSearchEvidence(id: string, revision: string, offset: number, limit: number): Promise<Record<string, unknown>> { return this.nativeSearchReview.evidence(id, revision, offset, limit); }
+  async submitNativeSearchReview(id: string, revision: string, verdict: 'reviewed' | 'concerns', findings: string[]): Promise<Record<string, unknown>> { return this.nativeSearchReview.submitAssistantReview(id, revision, verdict, findings); }
   async nativeSearchReviewAvailable(): Promise<boolean> { return this.nativeSearchReview.available(); }
-  async reviewCurrentNativeSearch(): Promise<Record<string, unknown>> { return this.nativeSearchReview.startCurrent(); }
+  async reviewCurrentNativeSearch(selection?: { uri: string; matchIndex?: number; rangeKey?: string }): Promise<Record<string, unknown>> {
+    const id = randomUUID(), started = Date.now();
+    try {
+      const outcome = await this.nativeSearchReview.startCurrent(selection);
+      if (outcome.status !== 'awaiting_review') this.diagnostics?.record(id, 'Native preview', typeof outcome.status === 'string' ? outcome.status : 'unavailable', started);
+      return outcome;
+    } catch (error) { this.diagnostics?.record(id, 'Native preview', nativeFailure(error), started); throw error; }
+  }
+  activeNativeSearchForAssistant(): Record<string, unknown> { return this.nativeSearchReview.activeForAssistant(); }
+  async waitForNativeSearchForAssistant(timeoutMs: number): Promise<Record<string, unknown>> {
+    if (!vscode.workspace.isTrusted || vscode.workspace.workspaceFolders?.length !== 1) return { status: 'workspace_unavailable' };
+    return await new Promise(resolve => {
+      const disposables: vscode.Disposable[] = [];
+      let finished = false;
+      const finish = (result: Record<string, unknown>) => { if (finished) return; finished = true; clearTimeout(timer); disposables.forEach(item => item.dispose()); resolve(result); };
+      const check = () => { const review = this.activeNativeSearchForAssistant(); if (review.status !== 'no_active_review') { this.traceWorkflow('User search review', 'ready for audit'); finish(review); } };
+      const timer = setTimeout(() => finish({ status: 'timed_out', message: 'No review was opened before the wait ended.' }), timeoutMs);
+      disposables.push(this.searchLifecycle.event(state => { if (state === 'cancelled') finish({ status: 'cancelled', message: 'The guidance window was closed before preview.' }); else check(); }));
+      disposables.push(vscode.workspace.onDidChangeWorkspaceFolders(() => finish({ status: 'workspace_unavailable' })));
+      check();
+    });
+  }
+  async openAssistedNativeSearch(query?: string, replacement?: string, scope?: string): Promise<Record<string, unknown>> {
+    if (!vscode.workspace.isTrusted || vscode.workspace.workspaceFolders?.length !== 1 || vscode.workspace.workspaceFolders[0].uri.scheme !== 'file') return { status: 'workspace_unavailable' };
+    if (this.nativeSearchReview.hasActiveReview()) return { status: 'busy', message: 'Finish or close the current review before starting another search.' };
+    if (this.diagnostics) { this.diagnosticRun = { id: randomUUID(), started: Date.now() }; this.traceWorkflow('Assisted search', 'opened for input'); }
+    await vscode.commands.executeCommand('workbench.action.replaceInFiles');
+    if (!await this.nativeSearchReviewAvailable()) return { status: 'unsupported', reason: 'native_review_host_unavailable', nativeSearchOpened: true };
+    if ((await vscode.commands.getCommands(true)).includes('devforge.nativeSearch.focusEditor')) await vscode.commands.executeCommand('devforge.nativeSearch.focusEditor');
+    if ((await vscode.commands.getCommands(true)).includes('devforge.nativeSearch.guidance')) await vscode.commands.executeCommand('devforge.nativeSearch.guidance', 'inputs');
+    if (!await this.nativeSearchGuidance.open({ query, replacement, scope })) return { status: 'unavailable', reason: 'guidance_window_unavailable', nativeSearchOpened: true };
+    return { status: 'awaiting_user_input', message: 'Enter the values in the separate DevForge guidance window. Preview will populate native VS Code search and open the review.' };
+  }
   nativeSearchReviewStatus(id: string): Record<string, unknown> { return this.nativeSearchReview.status(id); }
 
   async openExperience(): Promise<void> {
@@ -526,27 +586,79 @@ export class DevForgeHost implements vscode.Disposable {
       } else throw new Error('Unsupported request.');
     } catch (error) { this.post({ type: 'error', message: error instanceof Error ? error.message : 'The operation failed.' }); }
   }
-  dispose(): void { this.nativeSearchReview.dispose(); this.diagnostics?.dispose(); this.diffContent.clear(); this.standalone.dispose(); void this.pairing.stop(); this.finish({ status: 'cancelled' }); this.panel?.dispose(); this.panel = undefined; }
+  dispose(): void { this.nativeSearchGuidance.dispose(); this.nativeSearchReview.dispose(); this.searchLifecycle.dispose(); this.diagnostics?.dispose(); this.diffContent.clear(); this.standalone.dispose(); void this.pairing.stop(); this.finish({ status: 'cancelled' }); this.panel?.dispose(); this.panel = undefined; }
 }
 
 export function activate(context: vscode.ExtensionContext): DevForgeHost {
   const host = new DevForgeHost(context);
   if (DEVFORGE_INTERNAL) context.subscriptions.push(vscode.commands.registerCommand('devforge.internal.openWorkflows', () => host.openWorkflowDiagnostics()));
+  if (DEVFORGE_INTERNAL) context.subscriptions.push(vscode.commands.registerCommand('devforge.internal.toggleDiagnostics', () => host.toggleWorkflowDiagnostics()));
   if (DEVFORGE_INTERNAL) context.subscriptions.push(vscode.commands.registerCommand('devforge.internal.replayPreview', () => host.replayPreviewGuidance()));
   const bridge = host.bridge;
+  const serverDefinitionsChanged = new vscode.EventEmitter<void>();
+  context.subscriptions.push(serverDefinitionsChanged);
+  // Discovery is noninteractive and only exposes a bridge the user has started.
+  if (typeof vscode.lm?.registerMcpServerDefinitionProvider === 'function' && typeof vscode.McpHttpServerDefinition === 'function') {
+    context.subscriptions.push(vscode.lm.registerMcpServerDefinitionProvider('devforge.local', {
+      onDidChangeMcpServerDefinitions: serverDefinitionsChanged.event,
+      provideMcpServerDefinitions: () => {
+        if (!bridge.stats().running || !vscode.workspace.isTrusted || vscode.workspace.workspaceFolders?.length !== 1) return [];
+        const config = bridge.config;
+        return [new vscode.McpHttpServerDefinition('DevForge IDE', vscode.Uri.parse(config.url), config.headers)];
+      }
+    }));
+  }
   const indicator = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 50);
-  indicator.command = 'devforge.startBridge';
+  indicator.command = DEVFORGE_INTERNAL ? 'devforge.internal.toggleDiagnostics' : 'devforge.startBridge';
+  const activatedAt = Date.now();
+  let lastBridgeUrl: string | undefined;
   const updateIndicator = () => {
     const stats = bridge.stats();
+    host.updateWorkflowConnection();
+    const bridgeUrl = stats.running ? bridge.config.url : undefined;
+    if (bridgeUrl !== lastBridgeUrl) { lastBridgeUrl = bridgeUrl; serverDefinitionsChanged.fire(); }
     indicator.text = stats.running ? '$(radio-tower) DevForge MCP' : '$(circle-slash) DevForge MCP';
-    indicator.tooltip = stats.running
-      ? `DevForge MCP: listening in this window\nRequests active: ${stats.activeRequests}\nRequests completed: ${stats.completedRequests}\nAssistant connection, tokens and cost: not measured`
-      : 'DevForge MCP: stopped. Select to start and copy a connection configuration.';
+    if (DEVFORGE_INTERNAL) {
+      type Observed = { tool: string; outcome: string; elapsedMs: number; recordedAt: number };
+      const measurements = host.developerMeasurements() as { recording?: boolean; latestResult?: Observed | null; latestRelay?: Observed | null; history?: { state: string; pendingWrites: number; retainedEvents: number; retentionLimit: number } };
+      const editor = measurements.latestResult, relay = measurements.latestRelay;
+      if (editor && editor.recordedAt >= activatedAt) indicator.text += ` · ${editor.elapsedMs} ms`;
+      const lines = [
+        '**DevForge internal measurements**',
+        `Local recording: ${measurements.recording ? 'on' : 'paused'}`,
+        `Editor bridge: ${stats.running ? 'listening' : 'stopped'}`,
+        `Requests: ${stats.activeRequests} active · ${stats.completedRequests} processed since editor startup`,
+        editor ? `Editor tool: ${editor.elapsedMs} ms · ${editor.tool} · ${editor.outcome} · ${new Date(editor.recordedAt).toLocaleTimeString()}` : 'Editor tool time: unavailable — no result recorded',
+        relay ? `Assistant relay: ${relay.elapsedMs} ms · ${relay.tool} · ${relay.outcome} · ${new Date(relay.recordedAt).toLocaleTimeString()}` : 'Assistant relay time: unavailable — no relay measurement received',
+        measurements.history ? `Local history: ${measurements.history.state} · ${measurements.history.retainedEvents}/${measurements.history.retentionLimit} events · ${measurements.history.pendingWrites} pending writes` : 'Local history: unavailable',
+        'Relay and editor times can refer to different requests; open the dashboard to inspect correlation.',
+        'Model tokens, provider costs and savings: unavailable — not supplied by the connected client.',
+        'Click to open or close the detailed dashboard.'
+      ];
+      const tooltip = new vscode.MarkdownString(lines.map(line => `${line}  `).join('\n'));
+      tooltip.isTrusted = false;
+      indicator.tooltip = tooltip;
+    } else {
+      indicator.tooltip = stats.running
+        ? `DevForge MCP: listening in this window\nRequests active: ${stats.activeRequests}\nRequests completed: ${stats.completedRequests}\nClient identity, tokens and cost: not measured`
+        : 'DevForge MCP: stopped. Select to start and copy a connection configuration.';
+    }
     indicator.show();
   };
   updateIndicator(); const statusTimer = setInterval(updateIndicator, 2000);
   context.subscriptions.push(indicator, { dispose: () => clearInterval(statusTimer) });
-  const restore = () => { void host.restorePairedBridge().then(updateIndicator).catch(() => { updateIndicator(); void vscode.window.showWarningMessage('DevForge could not restore its MCP connection in this window.'); }); };
+  if (DEVFORGE_INTERNAL && vscode.workspace.workspaceFolders?.length && vscode.workspace.getConfiguration('devforge.internal').get<boolean>('openDiagnosticsOnStartup', false)) {
+    const startupTimer = setTimeout(() => host.openWorkflowDiagnostics(), 1500);
+    context.subscriptions.push({ dispose: () => clearTimeout(startupTimer) });
+  }
+  const restore = () => { void host.restorePairedBridge().then(async restored => {
+    updateIndicator();
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (restored && folder?.uri.scheme === 'file') {
+      try { await provisionAssistantConnection(await host.pairedRelayConfig(), folder.uri.fsPath, undefined, { onlyExisting: true }); }
+      catch { void vscode.window.showWarningMessage('DevForge could not update the existing assistant startup settings. Pair the assistant again in this project.'); }
+    }
+  }).catch(() => { updateIndicator(); void vscode.window.showWarningMessage('DevForge could not restore its MCP connection in this window.'); }); };
   restore(); context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(restore));
   context.subscriptions.push(host,
     vscode.commands.registerCommand('devforge.open', () => host.openExperience()),
@@ -560,11 +672,28 @@ export function activate(context: vscode.ExtensionContext): DevForgeHost {
       if (!vscode.workspace.workspaceFolders?.length) { void vscode.window.showWarningMessage('Open a project before searching.'); return; }
       await vscode.commands.executeCommand('workbench.action.replaceInFiles');
     }),
-    vscode.commands.registerCommand('devforge.reviewNativeSearch', async () => {
+    vscode.commands.registerCommand('devforge.openGuidedNativeSearch', async () => {
+      const result = await host.openAssistedNativeSearch();
+      if (result.status !== 'awaiting_user_input') void vscode.window.showWarningMessage(`DevForge guidance is unavailable (${String(result.reason ?? result.status)}).`);
+    }),
+    vscode.commands.registerCommand('devforge.reviewNativeSearch', async (selection?: { uri: string; matchIndex?: number; rangeKey?: string }) => {
       try {
-        const result = await host.reviewCurrentNativeSearch();
+        const result = await host.reviewCurrentNativeSearch(selection);
         if (result.status !== 'awaiting_review') void vscode.window.showWarningMessage('Native search review is unavailable. Open a completed Find and Replace search in a DevForge-enabled VS Code window first.');
-      } catch { void vscode.window.showWarningMessage('The native search could not be reviewed safely. Check the search scope and try again.'); }
+      } catch (error) { void vscode.window.showWarningMessage(`The native search could not be reviewed safely (${nativeFailure(error)}). Check the search scope or internal diagnostics.`); }
+    }),
+    vscode.commands.registerCommand('devforge.guidedNativeSearch', async () => {
+      if (!vscode.workspace.isTrusted || vscode.workspace.workspaceFolders?.length !== 1) { void vscode.window.showWarningMessage('Open one trusted project before searching.'); return; }
+      const query = await vscode.window.showInputBox({ title: 'Find and replace: what are you looking for?', prompt: 'Enter the exact text to find in your project.', ignoreFocusOut: true, validateInput: value => value ? undefined : 'Enter text to find.' });
+      if (query === undefined) return;
+      const replacement = await vscode.window.showInputBox({ title: 'What should replace it?', prompt: 'Leave this empty to remove the text.', ignoreFocusOut: true });
+      if (replacement === undefined) return;
+      const scope = await vscode.window.showInputBox({ title: 'Where should VS Code search?', prompt: 'Leave empty for the project, or enter a project-relative file or folder.', ignoreFocusOut: true });
+      if (scope === undefined) return;
+      try {
+        const outcome = await host.startLocalNativeSearchReview(query, replacement, scope);
+        if (outcome.status !== 'awaiting_review') void vscode.window.showWarningMessage(`DevForge could not open this review (${String(outcome.status)}). Check the native search and try again.`);
+      } catch (error) { void vscode.window.showWarningMessage(error instanceof Error ? error.message : 'DevForge could not open this review.'); }
     }),
     vscode.commands.registerCommand('devforge.resetReviewPreferences', async () => { await host.resetReviewPreferences(); void vscode.window.showInformationMessage('DevForge review and incomplete-preview guidance preferences have been reset for this workspace.'); }),
     vscode.commands.registerCommand('devforge.standaloneGuide', async () => {
@@ -586,6 +715,14 @@ export function activate(context: vscode.ExtensionContext): DevForgeHost {
     vscode.commands.registerCommand('devforge.copyPairedCodex', async () => {
       try { await vscode.env.clipboard.writeText(await host.pairedCodexConfig()); void vscode.window.showInformationMessage('Paired Codex configuration copied. Treat it as a secret.'); }
       catch (error) { void vscode.window.showWarningMessage(error instanceof Error ? error.message : 'Could not pair the DevForge bridge.'); }
+    }),
+    vscode.commands.registerCommand('devforge.pairAssistantPlugin', async () => {
+      if (!vscode.workspace.isTrusted || vscode.workspace.workspaceFolders?.length !== 1) { void vscode.window.showWarningMessage('Open one trusted local project before pairing.'); return; }
+      const project = vscode.workspace.workspaceFolders[0];
+      const decision = await vscode.window.showWarningMessage(`Pair local assistant clients with the project “${project.name}”? The plugin will target this project and can reopen this editor when needed. A connection key will be stored in your Codex profile. File changes still require your local confirmation.`, { modal: true }, 'Pair assistant');
+      if (decision !== 'Pair assistant') return;
+      try { await provisionAssistantConnection(await host.pairedRelayConfig(), project.uri.fsPath); updateIndicator(); void vscode.window.showInformationMessage(`DevForge paired the assistant plugin with ${project.name}. Start a new Codex chat to connect.`); }
+      catch (error) { void vscode.window.showWarningMessage(error instanceof Error ? error.message : 'DevForge assistant pairing failed.'); }
     }),
     vscode.commands.registerCommand('devforge.copyClaudeConfig', async () => {
       try {

@@ -18,6 +18,10 @@ await run(process.execPath, [join(extension, 'build-webview.mjs')]);
 await build({ entryPoints: [join(extension, 'src/extension.ts')], outfile: join(dist, 'extension.cjs'),
   bundle: true, platform: 'node', format: 'cjs', target: 'node20', external: ['vscode'], legalComments: 'none',
   define: { DEVFORGE_INTERNAL: String(internal) }, minifySyntax: true });
+const bundle = await readFile(join(dist, 'extension.cjs'), 'utf8');
+for (const marker of ['Developer dashboard', 'Refresh measurements', 'devforge.internal.toggleDiagnostics']) {
+  if (bundle.includes(marker) !== internal) throw new Error(`Internal diagnostics build boundary failed for ${marker}`);
+}
 await copyFile(join(extension, 'src/stdio-proxy.cjs'), join(dist, 'stdio-proxy.cjs'));
 await copyFile(join(extension, 'src/bridge-discovery.cjs'), join(dist, 'bridge-discovery.cjs'));
 await copyFile(join(extension, 'src/relay-launcher.cjs'), join(dist, 'relay-launcher.cjs'));

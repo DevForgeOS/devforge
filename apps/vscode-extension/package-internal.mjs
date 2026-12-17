@@ -19,8 +19,15 @@ manifest.name = 'devforge-internal';
 manifest.displayName = 'DevForge Internal';
 manifest.description = 'Internal DevForge build with workflow diagnostics.';
 manifest.contributes.commands.push({ command: 'devforge.internal.openWorkflows', title: 'DevForge Internal: Open Workflow Diagnostics' });
+manifest.contributes.commands.push({ command: 'devforge.internal.toggleDiagnostics', title: 'DevForge Internal: Toggle Workflow Diagnostics' });
 manifest.contributes.commands.push({ command: 'devforge.internal.replayPreview', title: 'DevForge Internal: Replay Preview Guidance' });
+manifest.contributes.configuration ??= { title: 'DevForge', properties: {} };
+manifest.contributes.configuration.properties['devforge.internal.openDiagnosticsOnStartup'] = {
+  type: 'boolean', default: false, scope: 'window',
+  description: 'Open the internal DevForge measurements window when a project opens.'
+};
 manifest.activationEvents.push('onCommand:devforge.internal.openWorkflows');
+manifest.activationEvents.push('onCommand:devforge.internal.toggleDiagnostics');
 manifest.activationEvents.push('onCommand:devforge.internal.replayPreview');
 await writeFile(join(stage, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 for (const file of ['README.md', 'LICENSE', 'THIRD_PARTY_NOTICES']) await cp(join(extension, file), join(stage, file));

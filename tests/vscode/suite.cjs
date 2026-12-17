@@ -225,12 +225,14 @@ exports.run = async function run() {
   {
     const mcpHeaders = { ...config.headers, 'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18' };
     const callTool = async (id, name, args) => (await (await fetch(config.url, { method: 'POST', headers: mcpHeaders, body: JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }) })).json()).result.structuredContent;
+    const waitingForReview = callTool(92, 'ide_wait_native_search_review', { timeoutMs: 15000 });
     // Simulate the source-only workbench contract in stock VS Code. This verifies
     // the bridge and cancellation, not native replacement or visual presentation.
     if (!process.env.DEVFORGE_VSCODE_DEV_ROOT) {
     const nativeFixtureUri = vscode.Uri.file(path.join(process.env.DEVFORGE_TEST_WORKSPACE, 'second.md')).toString();
       const nativeFixtureSnapshot = JSON.stringify({ workspace: 'test', versions: [], search: { status: 'ready', query: 'Updated', replacement: 'Reviewed', include: 'second.md', exclude: '', regex: false, caseSensitive: true, wholeWord: false, preserveCase: false, onlyOpenEditors: false, onlyChangedFiles: false, useExcludesAndIgnoreFiles: true, files: [{ uri: nativeFixtureUri, count: 1, matches: [{ before: 'Updated', after: 'Reviewed', contextBefore: '', contextAfter: '', line: 1, range: {} }] }] } });
     const nativeStubs = [
+      vscode.commands.registerCommand('devforge.nativeSearch.beginReview', () => true),
       vscode.commands.registerCommand('devforge.nativeSearch.capture', () => ({ status: 'ready', snapshot: nativeFixtureSnapshot })),
       vscode.commands.registerCommand('devforge.nativeSearch.openFile', () => true),
       vscode.commands.registerCommand('devforge.nativeSearch.apply', () => ({ status: 'cancelled' })),
@@ -240,6 +242,19 @@ exports.run = async function run() {
     try {
       const nativeReview = await callTool(83, 'ide_native_search_review', { query: 'Updated', replacement: 'Reviewed', scope: 'second.md' });
       assert.equal(nativeReview.status, 'awaiting_review');
+      assert.equal((await waitingForReview).requestId, nativeReview.requestId, 'waiting assistant receives the actual review');
+      assert.equal(nativeReview.assistantReview, 'pending');
+      assert.equal(nativeReview.affected, undefined, 'Paths are withheld until the local person shares the preview');
+      const reviewArgs = { requestId: nativeReview.requestId, revision: nativeReview.revision };
+      assert.equal((await callTool(86, 'ide_native_search_submit_review', { ...reviewArgs, verdict: 'reviewed', findings: [] })).status, 'unavailable', 'Review cannot be reported before local sharing consent');
+      // Simulate only the local consent decision; exercise real MCP, pagination,
+      // snapshot correlation, assistant report and the existing native apply route.
+      api.nativeSearchReview.assistantReview.shared = true;
+      assert.equal((await callTool(87, 'ide_native_search_submit_review', { ...reviewArgs, verdict: 'reviewed', findings: [] })).status, 'incomplete_evidence');
+      const evidence = await callTool(88, 'ide_native_search_evidence', { ...reviewArgs, offset: 0, limit: 20 });
+      assert.equal(evidence.status, 'ok'); assert.equal(evidence.matches[0].path, 'second.md');
+      assert.equal((await callTool(89, 'ide_native_search_submit_review', { ...reviewArgs, verdict: 'reviewed', findings: [] })).status, 'recorded');
+      assert.equal((await callTool(90, 'ide_native_search_status', { requestId: nativeReview.requestId })).assistantReview, 'reviewed');
       await api.nativeSearchReview.onMessage({ type: 'apply', id: nativeReview.requestId, scope: 'all' });
       assert.equal((await callTool(84, 'ide_native_search_status', { requestId: nativeReview.requestId })).status, 'awaiting_review');
       await api.nativeSearchReview.onMessage({ type: 'cancel', id: nativeReview.requestId });
@@ -249,13 +264,23 @@ exports.run = async function run() {
       // Uses the patched workbench's real search result and replacement preview.
       const nativeReview = await callTool(83, 'ide_native_search_review', { query: 'Updated', replacement: 'Reviewed', scope: 'second.md' });
       assert.equal(nativeReview.status, 'awaiting_review');
+      assert.equal((await waitingForReview).requestId, nativeReview.requestId, 'waiting assistant receives the actual native review');
       assert.equal(nativeReview.matches, 1);
+      const reviewArgs = { requestId: nativeReview.requestId, revision: nativeReview.revision };
+      assert.equal((await callTool(86, 'ide_native_search_submit_review', { ...reviewArgs, verdict: 'reviewed', findings: [] })).status, 'unavailable');
+      api.nativeSearchReview.assistantReview.shared = true; // Only the local sharing decision is simulated.
+      assert.equal((await callTool(87, 'ide_native_search_submit_review', { ...reviewArgs, verdict: 'reviewed', findings: [] })).status, 'incomplete_evidence');
+      const evidence = await callTool(88, 'ide_native_search_evidence', { ...reviewArgs, offset: 0, limit: 20 });
+      assert.equal(evidence.status, 'ok'); assert.equal(evidence.matches[0].path, 'second.md');
+      assert.equal((await callTool(89, 'ide_native_search_submit_review', { ...reviewArgs, verdict: 'concerns', findings: ['Check the proposed wording.'] })).status, 'recorded');
+      assert.equal((await callTool(90, 'ide_native_search_status', { requestId: nativeReview.requestId })).assistantReview, 'concerns');
       const selected = api.nativeSearchReview.review;
       assert.equal(await vscode.commands.executeCommand('devforge.nativeSearch.openFile', selected.files[0].uri, selected.snapshot), true);
       const edited = await vscode.workspace.openTextDocument(vscode.Uri.parse(selected.files[0].uri));
       const original = edited.getText();
       const edit = new vscode.WorkspaceEdit(); edit.insert(edited.uri, edited.positionAt(original.length), '\nchanged during review');
       assert.equal(await vscode.workspace.applyEdit(edit), true);
+      assert.equal((await callTool(91, 'ide_native_search_evidence', { ...reviewArgs, offset: 0, limit: 20 })).status, 'changed', 'Stale evidence cannot be re-shared as current');
       assert.equal((await vscode.commands.executeCommand('devforge.nativeSearch.apply', selected.snapshot, null, 'a4d664db-318e-4f87-b0b2-10ee8260ac3a')).status, 'changed');
       const restore = new vscode.WorkspaceEdit(); restore.replace(edited.uri, new vscode.Range(edited.positionAt(0), edited.positionAt(edited.getText().length)), original);
       assert.equal(await vscode.workspace.applyEdit(restore), true);
@@ -339,7 +364,7 @@ exports.run = async function run() {
   const routedResponse = await fetch(config.url, { method: 'POST', headers: { ...config.headers, 'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18' }, body: JSON.stringify({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'ide_execute_intent', arguments: { request: { intent: 'find_replace', query: 'Saved via DevForge', replacement: 'Updated', scope: 'plan.md' } } } }) });
   const routedResult = (await routedResponse.json()).result.structuredContent;
     if (process.env.DEVFORGE_VSCODE_DEV_ROOT) {
-      assert.equal(routedResult.status, 'awaiting_review', 'Structured intent opens the native review');
+      assert.equal(routedResult.status, 'awaiting_review', `Structured intent opens the native review (${routedResult.code ?? 'no error'})`);
       assert.equal(routedResult.route, 'ide_native_search_review');
       await api.nativeSearchReview.onMessage({ type: 'cancel', id: routedResult.requestId });
     } else {

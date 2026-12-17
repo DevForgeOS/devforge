@@ -18,7 +18,7 @@ const devRoot = process.env.DEVFORGE_VSCODE_DEV_ROOT;
 const args = [...(devRoot ? [devRoot] : []), workspace, '--new-window', '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust',
   `--user-data-dir=${join(testRoot, 'user-data')}`, `--extensions-dir=${join(testRoot, 'extensions')}`,
   `--extensionDevelopmentPath=${extension}`,
-  `--extensionTestsPath=${join(root, 'tests', 'vscode', 'suite.cjs')}`];
+  `--extensionTestsPath=${process.env.DEVFORGE_TEST_SUITE || join(root, 'tests', 'vscode', 'suite.cjs')}`];
 console.log(`Running installed VS Code with isolated profile ${testRoot}`);
 async function run(testArgs) {
   const proc = spawn(executable, testArgs, { env: { ...process.env, DEVFORGE_TEST_WORKSPACE: workspace, ...(devRoot ? { VSCODE_DEV: '1', NODE_ENV: 'development' } : {}) }, stdio: 'inherit', windowsHide: true });
