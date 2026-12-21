@@ -10,7 +10,11 @@ import { measurementsApp, measurementsUri } from './devtools/measurements-app.js
 declare const DEVFORGE_INTERNAL: boolean;
 // Unbundled tests provide a host explicitly; release bundles replace the flag.
 
-const ROUTABLE_TOOLS = new Set(['ide_review_workspace_file', 'ide_show_learning', 'ide_find_replace']);
+async function routableTools(host: BridgeHost): Promise<Set<string>> {
+  const tools = new Set(['ide_review_workspace_file', 'ide_show_learning', 'ide_find_replace']);
+  if (host.requestNativeSearchReview && await host.nativeSearchReviewAvailable?.()) tools.add('ide_native_search_review');
+  return tools;
+}
 // Explicit allowlist prevents an arbitrary caller from putting sensitive text
 // into the local developer history as a fabricated tool name.
 const DIAGNOSTIC_TOOL_NAMES = new Set([
@@ -138,20 +142,28 @@ function createMcp(host: BridgeHost, observeResult?: (value: ToolResult) => void
   });
   server.registerTool('ui_guidance_status', { description: 'Get the compact, correlated status of a standalone guided experience. Completed means the user finished the guide, not that files were changed.', inputSchema: z.object({ requestId: z.string().uuid() }).strict() }, async ({ requestId }) => result(host.standaloneGuideStatus(requestId)));
   server.registerTool('ide_capabilities', { description: 'Discover the currently implemented DevForge IDE operations. Language operations depend on the active VS Code providers.', inputSchema: z.object({}).strict() }, async () => {
-    const nativeReview = await host.nativeSearchReviewAvailable?.() ?? false;
-    return result({ status: 'ok', host: 'vscode-extension', project: host.projectIdentity?.() ?? null, operations: ['ide_preview_workspace_replace', 'ide_workspace_replace_status', ...(host.openDeveloperDiagnostics ? ['ide_open_developer_diagnostics'] : []), ...(host.openDeveloperDiagnostics && host.developerMeasurements ? ['ide_developer_measurements'] : []), ...(host.internalDiagnosticsEnabled?.() && host.developerDiagnosticEvents ? ['ide_developer_diagnostic_events'] : []), ...(nativeReview ? ['ide_open_assisted_search', 'ide_native_search_active', 'ide_wait_native_search_review', 'ide_native_search_review', 'ide_native_search_status', 'ide_native_search_evidence', 'ide_native_search_submit_review'] : []), 'ui_present_document', 'ui_review_adr', 'ui_review_plan', 'ui_review_instruction', 'ui_review_workspace_document', 'ui_start_guidance', 'ui_guidance_status', 'ide_show', 'ide_show_learning', 'ide_guide_find_replace', 'ide_find_replace', 'ide_review_document', 'ide_review_workspace_file', 'ide_list_review_documents', 'ide_references', ...(host.definitions ? ['ide_definitions'] : []), ...(host.getFileDiagnostics ? ['ide_diagnostics'] : []), 'ide_route_intent', 'ide_execute_intent', 'ide_select_model'], unsupported: [...(!nativeReview ? ['ide_open_assisted_search', 'ide_native_search_active', 'ide_wait_native_search_review', 'ide_native_search_review'] : []), 'semantic_rename_apply', 'workspace_move_with_imports', 'model_execution'] });
+    const nativeReview = !!host.requestNativeSearchReview && (await host.nativeSearchReviewAvailable?.() ?? false);
+    return result({ status: 'ok', host: 'vscode-extension', project: host.projectIdentity?.() ?? null, operations: [...(host.requestWorkspaceReplace ? ['ide_preview_workspace_replace'] : []), ...(host.workspaceReplaceStatus ? ['ide_workspace_replace_status'] : []), ...(host.openDeveloperDiagnostics ? ['ide_open_developer_diagnostics'] : []), ...(host.openDeveloperDiagnostics && host.developerMeasurements ? ['ide_developer_measurements'] : []), ...(host.internalDiagnosticsEnabled?.() && host.developerDiagnosticEvents ? ['ide_developer_diagnostic_events'] : []), ...(nativeReview ? [
+      ...(host.openAssistedNativeSearch ? ['ide_open_assisted_search'] : []),
+      ...(host.activeNativeSearchForAssistant ? ['ide_native_search_active'] : []),
+      ...(host.waitForNativeSearchForAssistant ? ['ide_wait_native_search_review'] : []),
+      'ide_native_search_review',
+      ...(host.nativeSearchReviewStatus ? ['ide_native_search_status'] : []),
+      ...(host.nativeSearchEvidence ? ['ide_native_search_evidence'] : []),
+      ...(host.submitNativeSearchReview ? ['ide_native_search_submit_review'] : [])
+    ] : []), 'ui_present_document', 'ui_review_adr', 'ui_review_plan', 'ui_review_instruction', 'ui_review_workspace_document', 'ui_start_guidance', 'ui_guidance_status', 'ide_show', 'ide_show_learning', 'ide_guide_find_replace', 'ide_find_replace', 'ide_review_document', 'ide_review_workspace_file', 'ide_list_review_documents', 'ide_references', ...(host.definitions ? ['ide_definitions'] : []), ...(host.getFileDiagnostics ? ['ide_diagnostics'] : []), 'ide_route_intent', 'ide_execute_intent', 'ide_select_model'], unsupported: [...(!nativeReview ? ['ide_open_assisted_search', 'ide_native_search_active', 'ide_wait_native_search_review', 'ide_native_search_review'] : []), 'semantic_rename_apply', 'workspace_move_with_imports', 'model_execution'] });
   });
   server.registerTool('ide_select_model', { description: 'Select among caller-supplied model profiles by explicit requirements and preference. Profile facts are not verified; no model is called and no cost or quality savings are guaranteed.', inputSchema: z.object({ request: modelRouteSchema }).strict() }, async ({ request }) => result(routeModel(request)));
-  server.registerTool('ide_route_intent', { description: 'Plan a structured DevForge intent using this host’s advertised capabilities. Planning does not open a UI or execute an action.', inputSchema: z.object({ request: intentSchema }).strict() }, async ({ request }) => result(routeIntent(request, ROUTABLE_TOOLS)));
+  server.registerTool('ide_route_intent', { description: 'Plan a structured DevForge intent using this host’s advertised capabilities. Planning does not open a UI or execute an action.', inputSchema: z.object({ request: intentSchema }).strict() }, async ({ request }) => result(routeIntent(request, await routableTools(host))));
   server.registerTool('ide_execute_intent', { description: 'Route a structured intent to a supported DevForge visual experience. Review waits for the user; other presentations report requested. Never performs unsupported semantic edits.', inputSchema: z.object({ request: intentSchema }).strict() }, async ({ request }) => {
-    const route = routeIntent(request, ROUTABLE_TOOLS);
+    const route = routeIntent(request, await routableTools(host));
     if (route.status !== 'ready') return result(route);
     try {
       switch (route.intent) {
         case 'review_document': return result({ ...await host.reviewWorkspaceFile(route.arguments.path, route.arguments.workspace, route.arguments.purpose), route: route.tool });
         case 'learn': await host.showLearning(route.arguments.interactionId); return result({ status: 'requested', route: route.tool });
         case 'find_replace':
-          if (route.arguments.replacement !== undefined && host.requestNativeSearchReview && await host.nativeSearchReviewAvailable?.()) return result({ ...await host.requestNativeSearchReview(route.arguments.query, route.arguments.replacement, route.arguments.scope), route: 'ide_native_search_review' });
+          if (route.tool === 'ide_native_search_review' && route.arguments.replacement !== undefined && host.requestNativeSearchReview) return result({ ...await host.requestNativeSearchReview(route.arguments.query, route.arguments.replacement, route.arguments.scope), route: route.tool });
           await host.searchInWorkspace(route.arguments.query, route.arguments.replacement, route.arguments.scope); return result({ status: 'requested', route: route.tool, results: 'unavailable', replacement: 'not_applied', nativeReview: 'unavailable' });
       }
     } catch (error) { return result({ status: 'error', code: route.intent === 'find_replace' ? nativeFailure(error) : 'unavailable', route: route.tool }); }

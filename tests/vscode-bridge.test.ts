@@ -6,8 +6,12 @@ import { McpBridge, type BridgeHost } from '../apps/vscode-extension/src/mcp-bri
 
 test('local bridge accepts real MCP clients, rejects unauthenticated access, and supports reconnects', async () => {
   let lastQuery = '';
+  let nativeAvailable = false;
+  let nativeRequests = 0;
   let guide: { query: string; replacement?: string } | undefined;
   const host: BridgeHost = {
+    async nativeSearchReviewAvailable() { return nativeAvailable; },
+    async requestNativeSearchReview() { nativeRequests++; return { status: 'awaiting_review', files: 1, matches: 1 }; },
     async startStandaloneGuide() { return { requestId: '36bd17da-8167-490c-9ce1-cb048fbda8ad', status: 'accepted' }; },
     standaloneGuideStatus(requestId) { return { requestId, status: 'active' }; },
     async openExperience() {},
@@ -52,6 +56,21 @@ test('local bridge accepts real MCP clients, rejects unauthenticated access, and
         assert.deepEqual(routed.structuredContent, { status: 'requested', route: 'ide_find_replace', results: 'unavailable', replacement: 'not_applied', nativeReview: 'unavailable' });
         assert.equal(lastQuery, 'alpha');
         assert.equal(guide, undefined, 'Native search does not force the custom guide');
+
+        const noNative = await client.callTool({ name: 'ide_capabilities', arguments: {} });
+        assert.ok(!(noNative.structuredContent as { operations: string[] }).operations.includes('ide_native_search_review'));
+        assert.ok(!(noNative.structuredContent as { operations: string[] }).operations.includes('ide_preview_workspace_replace'));
+        nativeAvailable = true;
+        const capabilities = await client.callTool({ name: 'ide_capabilities', arguments: {} });
+        assert.ok((capabilities.structuredContent as { operations: string[] }).operations.includes('ide_native_search_review'));
+        const nativePlan = await client.callTool({ name: 'ide_route_intent', arguments: { request: { intent: 'find_replace', query: 'alpha', replacement: 'beta' } } });
+        assert.equal((nativePlan.structuredContent as { tool: string }).tool, 'ide_native_search_review');
+        const beforeNative = nativeRequests;
+        const nativeRun = await client.callTool({ name: 'ide_execute_intent', arguments: { request: { intent: 'find_replace', query: 'alpha', replacement: 'beta' } } });
+        assert.equal((nativeRun.structuredContent as { route: string }).route, 'ide_native_search_review');
+        assert.equal(nativeRequests, beforeNative + 1);
+        nativeAvailable = false;
+
         const unsupported = await client.callTool({ name: 'ide_execute_intent', arguments: { request: { intent: 'semantic_rename', path: 'src/a.ts', line: 0, character: 0, newName: 'beta' } } });
         assert.equal((unsupported.structuredContent as { status: string }).status, 'unsupported');
         const listing = await client.callTool({ name: 'ide_list_review_documents', arguments: {} });

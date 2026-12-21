@@ -14,7 +14,7 @@ type ExecutableIntent = Extract<SemanticIntent, { intent: 'review_document' | 'l
 export type ReadyRoute =
   | { status: 'ready'; intent: 'review_document'; tool: 'ide_review_workspace_file'; arguments: Omit<Extract<ExecutableIntent, { intent: 'review_document' }>, 'intent'> }
   | { status: 'ready'; intent: 'learn'; tool: 'ide_show_learning'; arguments: Omit<Extract<ExecutableIntent, { intent: 'learn' }>, 'intent'> }
-  | { status: 'ready'; intent: 'find_replace'; tool: 'ide_find_replace'; arguments: Omit<Extract<ExecutableIntent, { intent: 'find_replace' }>, 'intent'> };
+  | { status: 'ready'; intent: 'find_replace'; tool: 'ide_find_replace' | 'ide_native_search_review'; arguments: Omit<Extract<ExecutableIntent, { intent: 'find_replace' }>, 'intent'> };
 export type RouteResult = ReadyRoute
   | { status: 'unsupported'; intent: SemanticIntent['intent']; required: string; reason: string }
   | { status: 'invalid_request'; reason: string };
@@ -26,7 +26,7 @@ export function routeIntent(input: unknown, available: ReadonlySet<string>): Rou
   const { intent, ...args } = parsed.data;
   if (intent === 'semantic_rename') return { status: 'unsupported', intent, required: 'semantic_rename_apply', reason: 'A semantic rename route is not implemented; literal replacement is not a substitute.' };
   if (intent === 'move_file') return { status: 'unsupported', intent, required: 'workspace_move_with_imports', reason: 'An import-aware move route is not implemented; a raw file move is not a substitute.' };
-  const tool = intent === 'review_document' ? 'ide_review_workspace_file' : intent === 'learn' ? 'ide_show_learning' : 'ide_find_replace';
+  const tool = intent === 'review_document' ? 'ide_review_workspace_file' : intent === 'learn' ? 'ide_show_learning' : parsed.data.intent === 'find_replace' && parsed.data.replacement !== undefined && available.has('ide_native_search_review') ? 'ide_native_search_review' : 'ide_find_replace';
   if (!available.has(tool)) return { status: 'unsupported', intent, required: tool, reason: 'The active host does not advertise the required capability.' };
   // The discriminated cases above select the only possible matching argument shape.
   return { status: 'ready', intent, tool, arguments: args } as ReadyRoute;
