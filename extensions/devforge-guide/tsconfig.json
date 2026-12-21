@@ -1,0 +1,4 @@
+{
+  "compilerOptions": { "target": "ES2022", "module": "commonjs", "moduleResolution": "node", "strict": true, "outDir": "out", "rootDir": "src", "skipLibCheck": true, "types": ["node"] },
+  "include": ["src/**/*.ts", "../../lib/vscode/src/vscode-dts/vscode.d.ts"]
+}

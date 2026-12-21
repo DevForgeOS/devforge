@@ -6,14 +6,13 @@ Operating guide for coding agents in this repository. Commands and paths below a
 
 DevForge is a UI-first surface over VS Code for non-technical and new developers. The eventual product is a hosted DevSpace. VS Code is the engine. DevForge's own UI will be Svelte 5.
 
-None of that UI exists yet. `main` is a hard copy of [coder/code-server](https://github.com/coder/code-server) at `15047abf271f8705139e2bca056846db731c683c` (2026-11-30, `docs: fix broken anchors, extra H1s and an unclosed code span (#8149)`). It is not a GitHub fork. `package.json` is still `"name": "code-server"`. There is no Svelte dependency and no DevForge branding.
+A first DevForge Guide extension exists under `extensions/devforge-guide`; it opens native Search and does not yet implement a verified dry run or Svelte UI. The original `main` baseline is a hard copy of [coder/code-server](https://github.com/coder/code-server) at `15047abf271f8705139e2bca056846db731c683c` (2026-11-30, `docs: fix broken anchors, extra H1s and an unclosed code span (#8149)`). It is not a GitHub fork. `package.json` is still `"name": "code-server"`. The Guide is not a Svelte UI; there is no Svelte dependency or DevForge product branding.
 
 `upstream` is `https://github.com/coder/code-server.git`. That remote is local git config; it is not stored in the repository.
 
 Planned, and not started. Do not implement these unless the task is specifically that work:
 
 - DevForge names in the `product.json` rewrite in `ci/build/build-vscode.sh` (today it sets `nameShort`, `nameLong`, and `applicationName` to `code-server`)
-- DevForge's own extensions
 - The Svelte 5 UI
 
 ColdLight is the name of a future design system that will supply the base component contract for that UI. Its repository, package, tokens, and components are undecided. Do not invent them.

@@ -1,0 +1,10 @@
+{
+  "id": "find-replace",
+  "version": 1,
+  "title": "Find and replace",
+  "steps": [
+    { "id": "open-search", "title": "Find text in your project", "description": "Open Search to find text across your project. You can narrow it to particular files or folders.", "action": "openSearch", "actionLabel": "Open VS Code Search" },
+    { "id": "review", "title": "Review the matches", "description": "Enter what to find and what to replace it with. Check the matching files and changes before replacing anything." },
+    { "id": "confirm", "title": "Choose what to replace", "description": "Use VS Code's replacement controls when you are ready. This guide does not change files or verify a dry run." }
+  ]
+}

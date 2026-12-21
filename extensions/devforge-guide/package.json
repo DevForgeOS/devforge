@@ -1,0 +1,15 @@
+{
+  "name": "devforge-guide",
+  "displayName": "DevForge Guide",
+  "description": "In-context guidance for native editor actions.",
+  "version": "0.1.0",
+  "publisher": "devforgeos",
+  "license": "MIT",
+  "engines": { "vscode": "^1.85.0" },
+  "extensionKind": ["workspace"],
+  "main": "./out/extension.js",
+  "activationEvents": ["onCommand:devforge.guide.open"],
+  "contributes": { "commands": [{ "command": "devforge.guide.open", "title": "DevForge: Open Find and Replace Guide" }] },
+  "scripts": { "build": "tsc -p .", "test": "node --test tests/*.test.cjs" },
+  "devDependencies": { "@types/node": "24.x", "@types/vscode": "1.107.0", "typescript": "^5.9.3" }
+}

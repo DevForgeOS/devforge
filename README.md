@@ -4,14 +4,15 @@ DevForge is a UI-first surface over VS Code for non-technical and new developers
 
 ## Status
 
-Nothing DevForge-specific is in this tree yet. `main` is a hard copy of [coder/code-server](https://github.com/coder/code-server) at `15047abf271f8705139e2bca056846db731c683c` (2026-11-30). It is not a GitHub fork. `package.json` still names the package `code-server`.
+The original `main` baseline is a hard copy of [coder/code-server](https://github.com/coder/code-server) at `15047abf271f8705139e2bca056846db731c683c` (2026-11-30). It is not a GitHub fork. `package.json` still names the package `code-server`.
 
 Not built:
 
 - DevForge branding. `ci/build/build-vscode.sh` still writes `code-server` into VS Code's `product.json` at build time.
-- DevForge's own extensions.
 - The Svelte 5 UI.
 - A hosted DevSpace.
+
+The initial [DevForge Guide extension](extensions/devforge-guide/README.md) provides a short find-and-replace lesson and opens the native Search view on a user action. The release script includes it as a built-in extension. A Chromium test verifies opening the packaged Guide, opening Search, and navigating the lesson. A native dry-run gate and the complete guided workflow are not implemented.
 
 ColdLight is the planned design system for that UI. It is not in this repository, and its location is not decided.
 
