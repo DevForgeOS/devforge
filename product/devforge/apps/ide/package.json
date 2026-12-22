@@ -1,0 +1,15 @@
+{
+  "name": "@devforge/ide", "version": "0.1.0", "private": true,
+  "type": "module", "license": "MIT",
+  "scripts": {"build": "theia build --mode development", "start": "theia start --hostname=127.0.0.1"},
+  "dependencies": {
+    "@devforge/theia-adapter": "file:../..",
+    "@theia/ai-mcp-server": "1.77.1", "@theia/core": "1.77.1",
+    "@theia/editor": "1.77.1", "@theia/filesystem": "1.77.1",
+    "@theia/markers": "1.77.1", "@theia/messages": "1.77.1",
+    "@theia/monaco": "1.77.1", "@theia/navigator": "1.77.1",
+    "@theia/preferences": "1.77.1", "@theia/workspace": "1.77.1"
+  },
+  "devDependencies": {"@theia/cli": "1.77.1"},
+  "theia": {"target": "browser", "frontend": {"config": {"applicationName": "DevForge", "defaultTheme": "dark"}}}
+}

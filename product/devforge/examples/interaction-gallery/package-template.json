@@ -1,0 +1,7 @@
+{
+  "name": "devforge-interaction-gallery-offline",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-contained static DevForge interaction examples",
+  "license": "MIT"
+}

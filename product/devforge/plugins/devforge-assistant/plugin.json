@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "devforge-assistant",
+  "version": "0.1.5",
+  "description": "Connect an assistant to the DevForge IDE and its locally approved developer workflows.",
+  "author": { "name": "EonsofStupid" },
+  "repository": "https://github.com/EonsofStupid/devforge-app",
+  "license": "MIT",
+  "extensions": { "com.openai": { "requires_local_executor": true, "interface": { "displayName": "DevForge", "shortDescription": "Guided IDE actions and review", "longDescription": "Connect to a trusted local DevForge editor for native IDE actions and locally approved reviews.", "developerName": "EonsofStupid", "category": "Developer Tools", "capabilities": ["Read", "Write"] } } }
+}

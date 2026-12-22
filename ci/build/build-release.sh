@@ -33,6 +33,7 @@ main() {
   bundle_code_server
   bundle_vscode
   bash ci/build/bundle-devforge-guide.sh "$VSCODE_OUT_PATH/extensions/devforge-guide"
+  bash ci/build/bundle-devforge-extension.sh "$VSCODE_OUT_PATH/extensions/devforge"
 
   rsync ./docs/README.md "$RELEASE_PATH"
   rsync LICENSE "$RELEASE_PATH"

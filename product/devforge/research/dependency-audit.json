@@ -1,0 +1,937 @@
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {
+    "@theia/ai-mcp-server": {
+      "name": "@theia/ai-mcp-server",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "@theia/core",
+        "@theia/workspace"
+      ],
+      "effects": [],
+      "range": "*",
+      "nodes": [
+        "node_modules/@theia/ai-mcp-server"
+      ],
+      "fixAvailable": false
+    },
+    "@theia/core": {
+      "name": "@theia/core",
+      "severity": "high",
+      "isDirect": true,
+      "via": [
+        "react-tooltip",
+        "socket.io-client"
+      ],
+      "effects": [
+        "@theia/ai-mcp-server",
+        "@theia/editor",
+        "@theia/filesystem",
+        "@theia/markers",
+        "@theia/messages",
+        "@theia/monaco",
+        "@theia/navigator",
+        "@theia/outline-view",
+        "@theia/preferences",
+        "@theia/userstorage",
+        "@theia/variable-resolver",
+        "@theia/workspace"
+      ],
+      "range": ">=1.19.0",
+      "nodes": [
+        "node_modules/@theia/core"
+      ],
+      "fixAvailable": {
+        "name": "@theia/messages",
+        "version": "1.18.0",
+        "isSemVerMajor": true
+      }
+    },
+    "@theia/editor": {
+      "name": "@theia/editor",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "@theia/core",
+        "@theia/variable-resolver"
+      ],
+      "effects": [],
+      "range": ">=1.19.0",
+      "nodes": [
+        "node_modules/@theia/editor"
+      ],
+      "fixAvailable": {
+        "name": "@theia/editor",
+        "version": "1.18.0",
+        "isSemVerMajor": true
+      }
+    },
+    "@theia/filesystem": {
+      "name": "@theia/filesystem",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "@theia/core",
+        "minimatch",
+        "opfs-worker",
+        "rimraf",
+        "trash"
+      ],
+      "effects": [
+        "@theia/markers",
+        "@theia/monaco",
+        "@theia/preferences",
+        "@theia/userstorage",
+        "@theia/workspace"
+      ],
+      "range": "*",
+      "nodes": [
+        "node_modules/@theia/filesystem"
+      ],
+      "fixAvailable": false
+    },
+    "@theia/markers": {
+      "name": "@theia/markers",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "@theia/core",
+        "@theia/filesystem",
+        "@theia/workspace"
+      ],
+      "effects": [],
+      "range": ">=1.19.0",
+      "nodes": [
+        "node_modules/@theia/markers"
+      ],
+      "fixAvailable": {
+        "name": "@theia/markers",
+        "version": "1.64.4",
+        "isSemVerMajor": true
+      }
+    },
+    "@theia/messages": {
+      "name": "@theia/messages",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "@theia/core"
+      ],
+      "effects": [],
+      "range": ">=1.19.0",
+      "nodes": [
+        "node_modules/@theia/messages"
+      ],
+      "fixAvailable": {
+        "name": "@theia/messages",
+        "version": "1.18.0",
+        "isSemVerMajor": true
+      }
+    },
+    "@theia/monaco": {
+      "name": "@theia/monaco",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "@theia/core",
+        "@theia/editor",
+        "@theia/filesystem",
+        "@theia/markers",
+        "@theia/monaco-editor-core",
+        "@theia/outline-view",
+        "@theia/workspace"
+      ],
+      "effects": [
+        "@theia/preferences"
+      ],
+      "range": ">=1.19.0",
+      "nodes": [
+        "node_modules/@theia/monaco"
+      ],
+      "fixAvailable": {
+        "name": "@theia/monaco",
+        "version": "1.64.4",
+        "isSemVerMajor": true
+      }
+    },
+    "@theia/monaco-editor-core": {
+      "name": "@theia/monaco-editor-core",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "dompurify"
+      ],
+      "effects": [
+        "@theia/monaco",
+        "@theia/preferences"
+      ],
+      "range": "1.108.2 - 1.108.201",
+      "nodes": [
+        "node_modules/@theia/monaco-editor-core"
+      ],
+      "fixAvailable": {
+        "name": "@theia/monaco",
+        "version": "1.64.4",
+        "isSemVerMajor": true
+      }
+    },
+    "@theia/navigator": {
+      "name": "@theia/navigator",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "@theia/core",
+        "@theia/filesystem",
+        "@theia/workspace",
+        "minimatch"
+      ],
+      "effects": [],
+      "range": ">=1.19.0",
+      "nodes": [
+        "node_modules/@theia/navigator"
+      ],
+      "fixAvailable": {
+        "name": "@theia/navigator",
+        "version": "1.64.4",
+        "isSemVerMajor": true
+      }
+    },
+    "@theia/outline-view": {
+      "name": "@theia/outline-view",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "@theia/core"
+      ],
+      "effects": [],
+      "range": ">=1.19.0",
+      "nodes": [
+        "node_modules/@theia/outline-view"
+      ],
+      "fixAvailable": true
+    },
+    "@theia/preferences": {
+      "name": "@theia/preferences",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "@theia/core",
+        "@theia/editor",
+        "@theia/filesystem",
+        "@theia/monaco",
+        "@theia/monaco-editor-core",
+        "@theia/userstorage",
+        "@theia/workspace"
+      ],
+      "effects": [],
+      "range": ">=1.19.0",
+      "nodes": [
+        "node_modules/@theia/preferences"
+      ],
+      "fixAvailable": {
+        "name": "@theia/preferences",
+        "version": "1.64.4",
+        "isSemVerMajor": true
+      }
+    },
+    "@theia/userstorage": {
+      "name": "@theia/userstorage",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "@theia/core",
+        "@theia/filesystem"
+      ],
+      "effects": [],
+      "range": ">=1.19.0",
+      "nodes": [
+        "node_modules/@theia/userstorage"
+      ],
+      "fixAvailable": true
+    },
+    "@theia/variable-resolver": {
+      "name": "@theia/variable-resolver",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "@theia/core"
+      ],
+      "effects": [],
+      "range": ">=1.19.0",
+      "nodes": [
+        "node_modules/@theia/variable-resolver"
+      ],
+      "fixAvailable": true
+    },
+    "@theia/workspace": {
+      "name": "@theia/workspace",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "@theia/core",
+        "@theia/filesystem",
+        "@theia/variable-resolver"
+      ],
+      "effects": [
+        "@theia/ai-mcp-server"
+      ],
+      "range": ">=1.19.0",
+      "nodes": [
+        "node_modules/@theia/workspace"
+      ],
+      "fixAvailable": false
+    },
+    "dompurify": {
+      "name": "dompurify",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1115668,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify contains a Cross-site Scripting vulnerability",
+          "url": "https://github.com/advisories/GHSA-v2wj-7wpq-c8vv",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-79"
+          ],
+          "cvss": {
+            "score": 6.1,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"
+          },
+          "range": ">=3.1.3 <=3.3.1"
+        },
+        {
+          "source": 1117138,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify: FORBID_TAGS bypassed by function-based ADD_TAGS predicate (asymmetry with FORBID_ATTR fix)",
+          "url": "https://github.com/advisories/GHSA-h7mw-gpvr-xq4m",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-79",
+            "CWE-183"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<3.4.0"
+        },
+        {
+          "source": 1117139,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify has a SAFE_FOR_TEMPLATES bypass in RETURN_DOM mode",
+          "url": "https://github.com/advisories/GHSA-crv5-9vww-q3g8",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-79",
+            "CWE-1289"
+          ],
+          "cvss": {
+            "score": 6.8,
+            "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:N"
+          },
+          "range": ">=1.0.10 <3.4.0"
+        },
+        {
+          "source": 1117140,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify: Prototype Pollution to XSS Bypass via CUSTOM_ELEMENT_HANDLING Fallback",
+          "url": "https://github.com/advisories/GHSA-v9jr-rg53-9pgp",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-79",
+            "CWE-1321"
+          ],
+          "cvss": {
+            "score": 6.9,
+            "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:L/A:N"
+          },
+          "range": ">=3.0.1 <3.4.0"
+        },
+        {
+          "source": 1120802,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify: Cross-realm IN_PLACE sanitization leaves executable markup intact via realm-bound `instanceof` checks",
+          "url": "https://github.com/advisories/GHSA-hpcv-96wg-7vj8",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-79",
+            "CWE-501",
+            "CWE-693"
+          ],
+          "cvss": {
+            "score": 6.1,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"
+          },
+          "range": "<=3.4.5"
+        },
+        {
+          "source": 1120803,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify: IN_PLACE mode preserves attributes of a clobbered root element, allowing XSS via attacker-controlled root DOM",
+          "url": "https://github.com/advisories/GHSA-r47g-fvhr-h676",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-79",
+            "CWE-693",
+            "CWE-1321"
+          ],
+          "cvss": {
+            "score": 6.1,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"
+          },
+          "range": "<=3.4.5"
+        },
+        {
+          "source": 1120813,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify IN_PLACE Sanitization Bypass via Attached Shadow Root Inside <template>.content",
+          "url": "https://github.com/advisories/GHSA-rp9w-3fw7-7cwq",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-79"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<=3.4.6"
+        },
+        {
+          "source": 1124233,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify: Permanent `ALLOWED_ATTR` pollution via `setConfig()` bypassing the hook clone-guard (incomplete fix of the 3.4.7 hook-pollution patch)",
+          "url": "https://github.com/advisories/GHSA-cmwh-pvxp-8882",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-79",
+            "CWE-471",
+            "CWE-665"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<=3.4.10"
+        },
+        {
+          "source": 1124234,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify: Trusted Types policy survives `clearConfig()` and can poison later `RETURN_TRUSTED_TYPE` output",
+          "url": "https://github.com/advisories/GHSA-vxr8-fq34-vvx9",
+          "severity": "low",
+          "cwe": [
+            "CWE-693"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<3.4.9"
+        },
+        {
+          "source": 1124235,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify: SAFE_FOR_TEMPLATES bypass - template expressions survive sanitization inside <template> content when using DOM output modes",
+          "url": "https://github.com/advisories/GHSA-gvmj-g25r-r7wr",
+          "severity": "low",
+          "cwe": [
+            "CWE-79"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": ">=3.0.0 <=3.4.7"
+        },
+        {
+          "source": 1124236,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify: `IN_PLACE` mode trusts attacker-controlled `nodeName` on live non-form nodes, allowing script retention and XSS via attacker-supplied DOM objects",
+          "url": "https://github.com/advisories/GHSA-x4vx-rjvf-j5p4",
+          "severity": "low",
+          "cwe": [
+            "CWE-79"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<=3.4.6"
+        },
+        {
+          "source": 1124237,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify: Hook mutation of `data.allowedTags` / `data.allowedAttributes` permanently pollutes `DEFAULT_ALLOWED_TAGS` / `DEFAULT_ALLOWED_ATTR`",
+          "url": "https://github.com/advisories/GHSA-76mc-f452-cxcm",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-501",
+            "CWE-693"
+          ],
+          "cvss": {
+            "score": 6.1,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"
+          },
+          "range": "<3.4.7"
+        },
+        {
+          "source": 1124238,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify's ADD_TAGS function form bypasses FORBID_TAGS due to short-circuit evaluation",
+          "url": "https://github.com/advisories/GHSA-39q2-94rc-95cp",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-783"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<=3.3.3"
+        },
+        {
+          "source": 1124239,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify ADD_ATTR predicate skips URI validation",
+          "url": "https://github.com/advisories/GHSA-cjmm-f4jc-qw8r",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-183"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<=3.3.1"
+        },
+        {
+          "source": 1124240,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify USE_PROFILES prototype pollution allows event handlers",
+          "url": "https://github.com/advisories/GHSA-cj63-jhhr-wcxv",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-1321"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<=3.3.1"
+        },
+        {
+          "source": 1124241,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify is vulnerable to mutation-XSS via Re-Contextualization ",
+          "url": "https://github.com/advisories/GHSA-h8r8-wccr-v5f2",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-79"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<3.3.2"
+        },
+        {
+          "source": 1138538,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify: IN_PLACE hook removal leaves a detached subtree executable, causing XSS",
+          "url": "https://github.com/advisories/GHSA-55q2-fjhq-7xh7",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-79"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<=3.4.12"
+        },
+        {
+          "source": 1240978,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify: `CUSTOM_ELEMENT_HANDLING` bypasses `afterSanitizeElements` for allowed custom elements.",
+          "url": "https://github.com/advisories/GHSA-c2j3-45gr-mqc4",
+          "severity": "low",
+          "cwe": [
+            "CWE-79",
+            "CWE-184",
+            "CWE-693"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<=3.4.11"
+        },
+        {
+          "source": 1241204,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify: IN_PLACE returns a force-removed rawtext root whose text carries attacker markup — pure HTML reparse executes",
+          "url": "https://github.com/advisories/GHSA-6688-9rhm-gjv2",
+          "severity": "low",
+          "cwe": [
+            "CWE-79"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<=3.4.15"
+        },
+        {
+          "source": 1242882,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify: SMIL attributeName=href guard is skipped when PARSER_MEDIA_TYPE is application/xhtml+xml",
+          "url": "https://github.com/advisories/GHSA-c6gr-qvv4-5v3f",
+          "severity": "low",
+          "cwe": [
+            "CWE-79"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<=3.4.16"
+        },
+        {
+          "source": 1247850,
+          "name": "dompurify",
+          "dependency": "dompurify",
+          "title": "DOMPurify IN_PLACE: hook that removes a parent or sibling leaves the detached subtree's event handlers armed (incomplete fix for GHSA-p98j-92pf-mc4p)",
+          "url": "https://github.com/advisories/GHSA-mrv2-3pqr-j5jr",
+          "severity": "low",
+          "cwe": [
+            "CWE-79",
+            "CWE-693"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<=3.4.16"
+        }
+      ],
+      "effects": [
+        "@theia/monaco-editor-core"
+      ],
+      "range": "<=3.4.16",
+      "nodes": [
+        "node_modules/@theia/monaco-editor-core/node_modules/dompurify"
+      ],
+      "fixAvailable": {
+        "name": "@theia/monaco",
+        "version": "1.64.4",
+        "isSemVerMajor": true
+      }
+    },
+    "engine.io-client": {
+      "name": "engine.io-client",
+      "severity": "high",
+      "isDirect": false,
+      "via": [
+        "ws"
+      ],
+      "effects": [
+        "socket.io-client"
+      ],
+      "range": "0.7.0 || 0.7.8 - 0.7.9 || >=6.0.0",
+      "nodes": [
+        "node_modules/engine.io-client"
+      ],
+      "fixAvailable": {
+        "name": "@theia/messages",
+        "version": "1.18.0",
+        "isSemVerMajor": true
+      }
+    },
+    "glob": {
+      "name": "glob",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1250742,
+          "name": "glob",
+          "dependency": "glob",
+          "title": "Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal",
+          "url": "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-400"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": ">=9.0.0 <13.0.7"
+        },
+        "minimatch"
+      ],
+      "effects": [
+        "rimraf"
+      ],
+      "range": "9.0.0 - 13.0.7",
+      "nodes": [
+        "node_modules/glob"
+      ],
+      "fixAvailable": false
+    },
+    "minimatch": {
+      "name": "minimatch",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1244623,
+          "name": "minimatch",
+          "dependency": "minimatch",
+          "title": "minimatch has potential denial of service via globparts amplification",
+          "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-405"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": ">=7.0.0 <11.0.1"
+        },
+        {
+          "source": 1251034,
+          "name": "minimatch",
+          "dependency": "minimatch",
+          "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+          "url": "https://github.com/advisories/GHSA-c859-jr93-m5j4",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-116"
+          ],
+          "cvss": {
+            "score": 5.4,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N"
+          },
+          "range": ">=7.4.0 <=11.0.7"
+        }
+      ],
+      "effects": [
+        "@theia/filesystem",
+        "@theia/navigator",
+        "glob",
+        "opfs-worker"
+      ],
+      "range": "7.0.0 - 11.0.7",
+      "nodes": [
+        "node_modules/glob/node_modules/minimatch",
+        "node_modules/minimatch"
+      ],
+      "fixAvailable": false
+    },
+    "opfs-worker": {
+      "name": "opfs-worker",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "minimatch"
+      ],
+      "effects": [
+        "@theia/filesystem"
+      ],
+      "range": "0.4.2 - 2.3.1",
+      "nodes": [
+        "node_modules/opfs-worker"
+      ],
+      "fixAvailable": false
+    },
+    "react-tooltip": {
+      "name": "react-tooltip",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "uuid"
+      ],
+      "effects": [
+        "@theia/core"
+      ],
+      "range": "4.1.5 - 4.5.1",
+      "nodes": [
+        "node_modules/react-tooltip"
+      ],
+      "fixAvailable": {
+        "name": "@theia/messages",
+        "version": "1.18.0",
+        "isSemVerMajor": true
+      }
+    },
+    "rimraf": {
+      "name": "rimraf",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "glob"
+      ],
+      "effects": [
+        "@theia/filesystem"
+      ],
+      "range": "4.2.0 - 6.1.1",
+      "nodes": [
+        "node_modules/rimraf"
+      ],
+      "fixAvailable": false
+    },
+    "socket.io-client": {
+      "name": "socket.io-client",
+      "severity": "high",
+      "isDirect": false,
+      "via": [
+        "engine.io-client"
+      ],
+      "effects": [
+        "@theia/core"
+      ],
+      "range": ">=4.3.0",
+      "nodes": [
+        "node_modules/socket.io-client"
+      ],
+      "fixAvailable": {
+        "name": "@theia/messages",
+        "version": "1.18.0",
+        "isSemVerMajor": true
+      }
+    },
+    "trash": {
+      "name": "trash",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "uuid"
+      ],
+      "effects": [
+        "@theia/filesystem"
+      ],
+      "range": "3.1.0 - 8.1.1",
+      "nodes": [
+        "node_modules/trash"
+      ],
+      "fixAvailable": false
+    },
+    "uuid": {
+      "name": "uuid",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1119441,
+          "name": "uuid",
+          "dependency": "uuid",
+          "title": "uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided",
+          "url": "https://github.com/advisories/GHSA-w5hq-g745-h8pq",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-787",
+            "CWE-1285"
+          ],
+          "cvss": {
+            "score": 7.5,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N"
+          },
+          "range": "<11.1.1"
+        }
+      ],
+      "effects": [
+        "react-tooltip",
+        "trash"
+      ],
+      "range": "<11.1.1",
+      "nodes": [
+        "node_modules/react-tooltip/node_modules/uuid",
+        "node_modules/trash/node_modules/uuid"
+      ],
+      "fixAvailable": {
+        "name": "@theia/messages",
+        "version": "1.18.0",
+        "isSemVerMajor": true
+      }
+    },
+    "ws": {
+      "name": "ws",
+      "severity": "high",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1251030,
+          "name": "ws",
+          "dependency": "ws",
+          "title": "ws: Memory exhaustion DoS via unbounded automatic pong responses",
+          "url": "https://github.com/advisories/GHSA-37g9-w4hg-h9qr",
+          "severity": "high",
+          "cwe": [
+            "CWE-400",
+            "CWE-770"
+          ],
+          "cvss": {
+            "score": 7.5,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+          },
+          "range": ">=8.0.0 <8.23.0"
+        }
+      ],
+      "effects": [
+        "engine.io-client"
+      ],
+      "range": "8.0.0 - 8.22.2",
+      "nodes": [
+        "node_modules/engine.io-client/node_modules/ws"
+      ],
+      "fixAvailable": {
+        "name": "@theia/messages",
+        "version": "1.18.0",
+        "isSemVerMajor": true
+      }
+    }
+  },
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 21,
+      "high": 4,
+      "critical": 0,
+      "total": 25
+    },
+    "dependencies": {
+      "prod": 508,
+      "dev": 409,
+      "optional": 60,
+      "peer": 3,
+      "peerOptional": 0,
+      "total": 941
+    }
+  }
+}

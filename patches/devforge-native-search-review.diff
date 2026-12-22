@@ -1,0 +1,847 @@
+Index: devforgeos-integration/lib/vscode/src/vs/workbench/contrib/search/browser/media/searchview.css
+===================================================================
+--- devforgeos-integration.orig/lib/vscode/src/vs/workbench/contrib/search/browser/media/searchview.css
++++ devforgeos-integration/lib/vscode/src/vs/workbench/contrib/search/browser/media/searchview.css
+@@ -9,6 +9,72 @@
+ 	height: 100%;
+ }
+ 
++.devforge-assist-frame {
++	position: fixed;
++	inset: 0;
++	z-index: 1000;
++	box-sizing: border-box;
++	border: 5px solid var(--vscode-focusBorder);
++	box-shadow: inset 0 0 18px var(--vscode-focusBorder);
++	pointer-events: none;
++}
++
++.devforge-assist-header {
++	position: absolute;
++	top: 5px;
++	left: 50%;
++	transform: translateX(-50%);
++	display: flex;
++	align-items: center;
++	gap: 12px;
++	max-width: calc(100% - 40px);
++	padding: 7px 12px;
++	color: var(--vscode-editorWidget-foreground);
++	background: var(--vscode-editorWidget-background);
++	border: 2px solid var(--vscode-focusBorder);
++	box-shadow: 0 4px 14px var(--vscode-widget-shadow);
++	pointer-events: auto;
++}
++
++.devforge-assist-header button {
++	color: var(--vscode-button-secondaryForeground);
++	background: var(--vscode-button-secondaryBackground);
++	border: 1px solid var(--vscode-contrastBorder, transparent);
++	padding: 4px 8px;
++	cursor: pointer;
++}
++
++.devforge-assist-header button:focus-visible { outline: 2px solid var(--vscode-focusBorder); }
++
++.search-view.devforge-guidance-inputs .search-widgets-container,
++.search-view.devforge-guidance-results .results {
++	outline: 2px solid var(--vscode-focusBorder);
++	outline-offset: -2px;
++}
++
++.search-view .devforge-guidance-message {
++	display: flex;
++	align-items: center;
++	justify-content: space-between;
++	gap: 8px;
++	padding: 8px;
++	color: var(--vscode-foreground);
++	background: var(--vscode-editorWidget-background);
++	border: 1px solid var(--vscode-focusBorder);
++}
++
++.search-view .devforge-guidance-message button {
++	color: var(--vscode-button-secondaryForeground);
++	background: var(--vscode-button-secondaryBackground);
++	border: 1px solid var(--vscode-contrastBorder, transparent);
++	padding: 4px 6px;
++	cursor: pointer;
++}
++
++.search-view .devforge-guidance-message button:focus-visible {
++	outline: 2px solid var(--vscode-focusBorder);
++}
++
+ .search-view .results {
+ 	flex-grow: 1;
+ 	min-height: 0;
+Index: devforgeos-integration/lib/vscode/src/vs/workbench/contrib/search/browser/replace.ts
+===================================================================
+--- devforgeos-integration.orig/lib/vscode/src/vs/workbench/contrib/search/browser/replace.ts
++++ devforgeos-integration/lib/vscode/src/vs/workbench/contrib/search/browser/replace.ts
+@@ -24,6 +24,9 @@ export interface IReplaceService {
+ 	 */
+ 	replace(files: ISearchTreeFileMatch[], progress?: IProgress<IProgressStep>): Promise<any>;
+ 
++	/** Apply the same native replacements, rejecting changed editor models. */
++	replaceReviewed(selection: ISearchTreeFileMatch[] | ISearchTreeMatch, versions: ReadonlyMap<string, number>, progress?: IProgress<IProgressStep>): Promise<void>;
++
+ 	/**
+ 	 * Opens the replace preview for given file match or match
+ 	 */
+Index: devforgeos-integration/lib/vscode/src/vs/workbench/contrib/search/browser/replaceService.ts
+===================================================================
+--- devforgeos-integration.orig/lib/vscode/src/vs/workbench/contrib/search/browser/replaceService.ts
++++ devforgeos-integration/lib/vscode/src/vs/workbench/contrib/search/browser/replaceService.ts
+@@ -114,7 +114,25 @@ export class ReplaceService implements I
+ 	replace(match: FileMatchOrMatch, progress?: IProgress<IProgressStep>, resource?: URI): Promise<any>;
+ 	async replace(arg: any, progress: IProgress<IProgressStep> | undefined = undefined, resource: URI | null = null): Promise<any> {
+ 		const edits = this.createEdits(arg, resource);
+-		await this.bulkEditorService.apply(edits, { progress });
++		return this.applyAndSave(edits, progress);
++	}
++
++	async replaceReviewed(selection: ISearchTreeFileMatch[] | ISearchTreeMatch, versions: ReadonlyMap<string, number>, progress?: IProgress<IProgressStep>): Promise<void> {
++		const edits = this.createEdits(selection).map(edit => {
++			const version = versions.get(edit.resource.toString());
++			if (version === undefined) {
++				throw new Error('The reviewed document version is unavailable.');
++			}
++			return new ResourceTextEdit(edit.resource, edit.textEdit, version, edit.metadata);
++		});
++		await this.applyAndSave(edits, progress, true);
++	}
++
++	private async applyAndSave(edits: ResourceTextEdit[], progress?: IProgress<IProgressStep>, requireApplied = false): Promise<(boolean | undefined)[]> {
++		const result = await this.bulkEditorService.apply(edits, { progress });
++		if (requireApplied && !result.isApplied) {
++			throw new Error('The reviewed edit was not applied.');
++		}
+ 
+ 		const rawTextPromises = edits.map(async e => {
+ 			if (e.resource.scheme === network.Schemas.vscodeNotebookCell) {
+Index: devforgeos-integration/lib/vscode/src/vs/workbench/contrib/search/browser/searchActionsCopy.ts
+===================================================================
+--- devforgeos-integration.orig/lib/vscode/src/vs/workbench/contrib/search/browser/searchActionsCopy.ts
++++ devforgeos-integration/lib/vscode/src/vs/workbench/contrib/search/browser/searchActionsCopy.ts
+@@ -7,11 +7,16 @@ import { IClipboardService } from '../..
+ import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
+ import { ILabelService } from '../../../../platform/label/common/label.js';
+ import { IViewsService } from '../../../services/views/common/viewsService.js';
++import { IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
++import { WebviewInput } from '../../webviewPanel/browser/webviewEditorInput.js';
++import { IHostService } from '../../../services/host/browser/host.js';
++import { FocusMode } from '../../../../platform/native/common/native.js';
++import { mainWindow } from '../../../../base/browser/window.js';
+ import * as Constants from '../common/constants.js';
+ import { Action2, MenuId, registerAction2 } from '../../../../platform/actions/common/actions.js';
+ import { KeybindingWeight } from '../../../../platform/keybinding/common/keybindingsRegistry.js';
+ import { KeyCode, KeyMod } from '../../../../base/common/keyCodes.js';
+-import { category, getSearchView } from './searchActionsBase.js';
++import { category, getSearchView, openSearchView } from './searchActionsBase.js';
+ import { isWindows } from '../../../../base/common/platform.js';
+ import { searchMatchComparer } from './searchCompare.js';
+ import { RenderableMatch, ISearchTreeMatch, isSearchTreeMatch, ISearchTreeFileMatch, ISearchTreeFolderMatch, ISearchTreeFolderMatchWithResource, isSearchTreeFileMatch, isSearchTreeFolderMatch, isSearchTreeFolderMatchWithResource, isTextSearchHeading } from './searchTreeModel/searchTreeCommon.js';
+@@ -99,6 +104,140 @@ registerAction2(class CopyAllCommandActi
+ 	}
+ });
+ 
++registerAction2(class DevForgeNativeSearchSnapshotAction extends Action2 {
++	constructor() {
++		super({ id: 'devforge.nativeSearch.snapshot', title: nls.localize2('devforgeNativeSearchSnapshot', "Get Native Search Snapshot"), f1: false });
++	}
++	override run(accessor: ServicesAccessor) {
++		return getSearchView(accessor.get(IViewsService))?.devforgeSearchSnapshot() ?? { status: 'not_ready' as const };
++	}
++});
++
++registerAction2(class DevForgeFocusEditorAction extends Action2 {
++	constructor() {
++		super({ id: 'devforge.nativeSearch.focusEditor', title: nls.localize2('devforgeFocusEditor', "Focus DevForge Editor"), f1: false });
++	}
++	override async run(accessor: ServicesAccessor): Promise<void> {
++		await accessor.get(IHostService).focus(mainWindow, { mode: FocusMode.Force });
++	}
++});
++
++registerAction2(class DevForgeNativeSearchOpenFileAction extends Action2 {
++	constructor() {
++		super({ id: 'devforge.nativeSearch.openFile', title: nls.localize2('devforgeNativeSearchOpenFile', "Open Native Search Preview"), f1: false });
++	}
++	override async run(accessor: ServicesAccessor, uri: string, snapshot: string) {
++		if (typeof uri !== 'string' || uri.length > 4096 || typeof snapshot !== 'string') {
++			return false;
++		}
++		return await getSearchView(accessor.get(IViewsService))?.devforgeOpenSearchFile(uri, snapshot) ?? false;
++	}
++});
++
++registerAction2(class DevForgeNativeSearchBeginReviewAction extends Action2 {
++	constructor() {
++		super({ id: 'devforge.nativeSearch.beginReview', title: nls.localize2('devforgeNativeSearchBeginReview', "Begin Native Search Review"), f1: false });
++	}
++	override async run(accessor: ServicesAccessor): Promise<boolean> {
++		const view = await openSearchView(accessor.get(IViewsService), false);
++		if (!view) { return false; }
++		view.devforgeBeginSearchReview();
++		return true;
++	}
++});
++
++registerAction2(class DevForgeNativeSearchCaptureAction extends Action2 {
++	constructor() {
++		super({ id: 'devforge.nativeSearch.capture', title: nls.localize2('devforgeNativeSearchCapture', "Capture Native Search Review"), f1: false });
++	}
++	override async run(accessor: ServicesAccessor) {
++		return await getSearchView(accessor.get(IViewsService))?.devforgeCaptureSearchReview() ?? { status: 'not_ready' };
++	}
++});
++
++registerAction2(class DevForgeNativeSearchGuidanceAction extends Action2 {
++	constructor() {
++		super({ id: 'devforge.nativeSearch.guidance', title: nls.localize2('devforgeNativeSearchGuidance', "Show Native Search Guidance"), f1: false });
++	}
++	override run(accessor: ServicesAccessor, phase: string) {
++		if (phase !== 'inputs' && phase !== 'results' && phase !== 'clear') { return false; }
++		return getSearchView(accessor.get(IViewsService))?.devforgeShowGuidance(phase) ?? false;
++	}
++});
++
++registerAction2(class DevForgeNativeSearchMirrorInputsAction extends Action2 {
++	constructor() {
++		super({ id: 'devforge.nativeSearch.mirrorInputs', title: nls.localize2('devforgeMirrorSearchInputs', "Mirror Guided Search Inputs"), f1: false });
++	}
++	override run(accessor: ServicesAccessor, query: unknown, replacement: unknown): boolean {
++		if (typeof query !== 'string' || query.length > 1000 || typeof replacement !== 'string' || replacement.length > 1000) { return false; }
++		const view = getSearchView(accessor.get(IViewsService));
++		if (!view) { return false; }
++		view.setSearchParameters({ query, replace: replacement, isRegex: false, isCaseSensitive: true, matchWholeWord: false, triggerSearch: true });
++		return true;
++	}
++});
++
++registerAction2(class DevForgeNativeSearchApplyAction extends Action2 {
++	constructor() {
++		super({ id: 'devforge.nativeSearch.apply', title: nls.localize2('devforgeNativeSearchApply', "Apply Reviewed Search Results"), f1: false });
++	}
++	override async run(accessor: ServicesAccessor, snapshot: string, uri: string | null | undefined, operationId: string, matchIndex?: number | null) {
++		if (typeof snapshot !== 'string' || (uri != null && typeof uri !== 'string') || typeof operationId !== 'string' || (matchIndex != null && (!Number.isInteger(matchIndex) || matchIndex < 0 || !uri))) {
++			return { status: 'invalid' };
++		}
++		return await getSearchView(accessor.get(IViewsService))?.devforgeApplySearchReview(snapshot, uri ?? undefined, operationId, matchIndex ?? undefined) ?? { status: 'not_ready' };
++	}
++});
++
++registerAction2(class DevForgeMoveReviewWindowAction extends Action2 {
++	constructor() {
++		super({ id: 'devforge.nativeSearch.moveReviewWindow', title: nls.localize2('devforgeMoveReviewWindow', "Move Search Review to Window"), f1: false });
++	}
++	override async run(accessor: ServicesAccessor): Promise<boolean> {
++		const groups = accessor.get(IEditorGroupsService);
++		const source = groups.activeGroup;
++		const editor = source.activeEditor;
++		if (!editor || editor.getName() !== 'Review Find and Replace' || editor.canMoveToNewWindow(source.id) !== true) {
++			return false;
++		}
++		const part = await groups.createAuxiliaryEditorPart();
++		if (!part) { return false; }
++		if (source.activeEditor !== editor || editor.canMove(source.id, part.activeGroup.id) !== true || !source.moveEditor(editor, part.activeGroup)) {
++			part.close();
++			return false;
++		}
++		part.activeGroup.focus();
++		return true;
++	}
++});
++
++registerAction2(class DevForgeMoveDiagnosticsWindowAction extends Action2 {
++	constructor() {
++		super({ id: 'devforge.nativeSearch.moveDiagnosticsWindow', title: nls.localize2('devforgeMoveDiagnosticsWindow', "Move DevForge Diagnostics to Window"), f1: false });
++	}
++	override async run(accessor: ServicesAccessor): Promise<boolean> {
++		const groups = accessor.get(IEditorGroupsService);
++		const source = groups.activeGroup;
++		const editor = source.activeEditor;
++		if (!(editor instanceof WebviewInput) || editor.viewType !== 'mainThreadWebview-devforge.internal.workflows' || editor.canMoveToNewWindow(source.id) !== true) { return false; }
++		const part = await groups.createAuxiliaryEditorPart();
++		if (!part) { return false; }
++		if (source.activeEditor !== editor || editor.canMove(source.id, part.activeGroup.id) !== true || !source.moveEditor(editor, part.activeGroup)) { part.close(); return false; }
++		part.activeGroup.focus();
++		return true;
++	}
++});
++
++registerAction2(class DevForgeNativeSearchCancelAction extends Action2 {
++	constructor() {
++		super({ id: 'devforge.nativeSearch.cancel', title: nls.localize2('devforgeNativeSearchCancel', "Cancel Native Search Review"), f1: false });
++	}
++	override run(accessor: ServicesAccessor, operationId: string) {
++		return typeof operationId === 'string' && (getSearchView(accessor.get(IViewsService))?.devforgeCancelSearchReview(operationId) ?? false);
++	}
++});
++
+ registerAction2(class GetSearchResultsAction extends Action2 {
+ 	constructor() {
+ 		super({
+Index: devforgeos-integration/lib/vscode/src/vs/workbench/contrib/search/browser/searchActionsRemoveReplace.ts
+===================================================================
+--- devforgeos-integration.orig/lib/vscode/src/vs/workbench/contrib/search/browser/searchActionsRemoveReplace.ts
++++ devforgeos-integration/lib/vscode/src/vs/workbench/contrib/search/browser/searchActionsRemoveReplace.ts
+@@ -6,6 +6,7 @@
+ import { ITreeNavigator } from '../../../../base/browser/ui/tree/tree.js';
+ import * as nls from '../../../../nls.js';
+ import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
++import { ICommandService } from '../../../../platform/commands/common/commands.js';
+ import { IInstantiationService, ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
+ import { getSelectionKeyboardEvent, WorkbenchCompressibleAsyncDataTree } from '../../../../platform/list/browser/listService.js';
+ import { IViewsService } from '../../../services/views/common/viewsService.js';
+@@ -275,6 +276,15 @@ async function performReplace(accessor:
+ 
+ 	// since multiple elements can be selected, we need to check the type of the FolderMatch/FileMatch/Match before we perform the replace.
+ 	const elementsToReplace = getElementsToOperateOn(viewer, element ?? undefined, configurationService.getValue<ISearchConfigurationProperties>('search'));
++	if (configurationService.getValue<boolean>('devforge.guidedSearch.enabled')) {
++		const selected = elementsToReplace.length === 1 ? elementsToReplace[0] : undefined;
++		const file = selected && isSearchTreeMatch(selected) ? selected.parent() : selected && isSearchTreeFileMatch(selected) ? selected : undefined;
++		const matchIndex = selected && isSearchTreeMatch(selected) ? file?.matches().indexOf(selected) : undefined;
++		const rangeKey = selected && isSearchTreeMatch(selected) ? JSON.stringify(selected.range()) : undefined;
++		const selection = file && (matchIndex === undefined || matchIndex >= 0) ? { uri: file.resource.toString(), matchIndex, rangeKey } : undefined;
++		await accessor.get(ICommandService).executeCommand('devforge.reviewNativeSearch', selection);
++		return;
++	}
+ 	let focusElement = viewer.getFocus()[0];
+ 
+ 	if (!focusElement || (focusElement && !arrayContainsElementOrParent(focusElement, elementsToReplace)) || (isSearchResult(focusElement))) {
+Index: devforgeos-integration/lib/vscode/src/vs/workbench/contrib/search/browser/searchView.ts
+===================================================================
+--- devforgeos-integration.orig/lib/vscode/src/vs/workbench/contrib/search/browser/searchView.ts
++++ devforgeos-integration/lib/vscode/src/vs/workbench/contrib/search/browser/searchView.ts
+@@ -19,6 +19,7 @@ import * as strings from '../../../../ba
+ import { URI } from '../../../../base/common/uri.js';
+ import * as network from '../../../../base/common/network.js';
+ import './media/searchview.css';
++import { SpotlightOverlay } from '../../onboarding/browser/spotlight/spotlightOverlay.js';
+ import { getCodeEditor, isCodeEditor, isDiffEditor } from '../../../../editor/browser/editorBrowser.js';
+ import { ICodeEditorService } from '../../../../editor/browser/services/codeEditorService.js';
+ import { EmbeddedCodeEditorWidget } from '../../../../editor/browser/widget/codeEditor/embeddedCodeEditorWidget.js';
+@@ -85,6 +86,7 @@ import { INotebookFileInstanceMatch, isI
+ import { searchMatchComparer } from './searchCompare.js';
+ import { AIFolderMatchWorkspaceRootImpl } from './AISearch/aiSearchModel.js';
+ import { ITelemetryService } from '../../../../platform/telemetry/common/telemetry.js';
++import { IWorkspaceTrustManagementService } from '../../../../platform/workspace/common/workspaceTrust.js';
+ import { forcedExpandRecursively } from './searchActionsTopBar.js';
+ 
+ const $ = dom.$;
+@@ -165,6 +167,7 @@ export class SearchView extends ViewPane
+ 	private messagesElement!: HTMLElement;
+ 	private readonly messageDisposables: DisposableStore = new DisposableStore();
+ 	private searchWidgetsContainerElement!: HTMLElement;
++	private readonly devforgeSpotlight = this._register(new MutableDisposable<SpotlightOverlay>());
+ 	private searchWidget!: SearchWidget;
+ 	private size!: dom.Dimension;
+ 	private queryDetails!: HTMLElement;
+@@ -182,6 +185,10 @@ export class SearchView extends ViewPane
+ 	private searchWithoutFolderMessageElement: HTMLElement | undefined;
+ 
+ 	private currentSearchQ = Promise.resolve();
++	private devforgeSearchGeneration = 0;
++	private devforgeCompletedGeneration = -1;
++	private devforgeCompletedInputs = '';
++	private readonly devforgeCancelledOperations = new Map<string, number>();
+ 	private addToSearchHistoryDelayer: Delayer<void>;
+ 
+ 	private toggleCollapseStateDelayer: Delayer<void>;
+@@ -221,6 +228,7 @@ export class SearchView extends ViewPane
+ 		@IViewDescriptorService viewDescriptorService: IViewDescriptorService,
+ 		@IConfigurationService configurationService: IConfigurationService,
+ 		@IWorkspaceContextService private readonly contextService: IWorkspaceContextService,
++		@IWorkspaceTrustManagementService private readonly workspaceTrustManagementService: IWorkspaceTrustManagementService,
+ 		@ISearchViewModelWorkbenchService private readonly searchViewModelWorkbenchService: ISearchViewModelWorkbenchService,
+ 		@IContextKeyService contextKeyService: IContextKeyService,
+ 		@IReplaceService private readonly replaceService: IReplaceService,
+@@ -304,6 +312,11 @@ export class SearchView extends ViewPane
+ 		this._register(this.contextService.onDidChangeWorkbenchState(() => this.onDidChangeWorkbenchState()));
+ 		this._register(this.searchHistoryService.onDidClearHistory(() => this.clearHistory()));
+ 		this._register(this.configurationService.onDidChangeConfiguration(e => this.onConfigurationUpdated(e)));
++		this._register(this.configurationService.onDidChangeConfiguration(e => {
++			if (e.affectsConfiguration('devforge.assist.visualGuidance') && this.configurationService.getValue<boolean>('devforge.assist.visualGuidance') === false) {
++				this.devforgeShowGuidance('clear');
++			}
++		}));
+ 
+ 		const updateChangedFilesToggleEnabled = () => {
+ 			const hasChanges = [...this.scmService.repositories].some(
+@@ -408,6 +421,300 @@ export class SearchView extends ViewPane
+ 		return this.viewModel && this.viewModel.searchResult;
+ 	}
+ 
++	/** Focus cues only: search and replacement continue to use the native controls. */
++	public devforgeShowGuidance(phase: 'inputs' | 'results' | 'clear'): boolean {
++		if (!this.container || !this.searchWidgetsContainerElement) { return false; }
++		const workbench = this.container.closest('.monaco-workbench');
++		this.devforgeSpotlight.clear();
++		workbench?.querySelector('.devforge-assist-frame')?.remove();
++		this.container.classList.remove('devforge-guidance-inputs', 'devforge-guidance-results');
++		this.container.querySelector('.devforge-guidance-message')?.remove();
++		if (phase === 'clear' || this.configurationService.getValue<boolean>('devforge.assist.visualGuidance') === false) { this.reLayout(); return phase === 'clear'; }
++		if (workbench) {
++			const frame = this.container.ownerDocument.createElement('div');
++			frame.className = 'devforge-assist-frame';
++			const header = this.container.ownerDocument.createElement('div');
++			header.className = 'devforge-assist-header';
++			header.setAttribute('role', 'status');
++			const title = this.container.ownerDocument.createElement('strong');
++			title.textContent = 'DevForge Assist enabled';
++			const description = this.container.ownerDocument.createElement('span');
++			description.textContent = phase === 'inputs' ? 'Use VS Code search below' : 'Review the proposed changes';
++			const close = this.container.ownerDocument.createElement('button');
++			close.type = 'button'; close.textContent = 'End assist';
++			close.addEventListener('click', () => this.devforgeShowGuidance('clear'), { once: true });
++			header.append(title, description, close);
++			frame.append(header);
++			workbench.append(frame);
++		}
++		this.container.classList.add(phase === 'inputs' ? 'devforge-guidance-inputs' : 'devforge-guidance-results');
++		const notice = document.createElement('div');
++		notice.className = 'devforge-guidance-message';
++		notice.setAttribute('role', 'status');
++		const label = document.createElement('span');
++		label.textContent = phase === 'inputs' ? 'Find and replace lives here. Review or edit the terms before continuing.' : 'These are VS Code’s search results. Open a change to inspect it.';
++		const dismiss = document.createElement('button');
++		dismiss.type = 'button'; dismiss.textContent = 'Dismiss guidance';
++		dismiss.addEventListener('click', () => this.devforgeShowGuidance('clear'), { once: true });
++		notice.append(label, dismiss);
++		this.container.insertBefore(notice, this.searchWidgetsContainerElement);
++		this.reLayout();
++		const target = phase === 'inputs' ? this.searchWidgetsContainerElement : this.resultsElement;
++		if (workbench instanceof HTMLElement && target?.isConnected && target.getBoundingClientRect().width > 0 && target.getBoundingClientRect().height > 0) {
++			const spotlight = new SpotlightOverlay(workbench);
++			this.devforgeSpotlight.value = spotlight;
++			spotlight.setBackdropVisible(false);
++			spotlight.setTitleCloseButton(true);
++			spotlight.onDidClickNext(() => this.devforgeShowGuidance('clear'));
++			spotlight.onDidSkip(() => this.devforgeShowGuidance('clear'));
++			spotlight.onDidLoseTarget(() => this.devforgeShowGuidance('clear'));
++			spotlight.show(target, {
++				title: phase === 'inputs' ? 'Find and replace' : 'Review search results',
++				description: phase === 'inputs' ? 'These are the VS Code fields. Enter the text to find and what to replace it with.' : 'Review matching files and changes here before choosing what to replace.',
++				nextButtonLabel: 'Got it', stepIndex: 0, stepCount: 1, canGoBack: false, isLastStep: true
++			}, { placement: 'right', allowTargetInteraction: true, preserveFocus: true });
++		}
++		return true;
++	}
++
++	/** Read the live native search tree for a local review surface. Never edits files. */
++	public devforgeBeginSearchReview(): void {
++		this.devforgeSearchGeneration++;
++	}
++
++	public devforgeSearchSnapshot() {
++		const input = this.searchWidget?.searchInput;
++		const result = this.viewModel?.searchResult;
++		const completed = result?.getCachedSearchComplete(false);
++		const query = result?.query?.contentPattern;
++		if (!input || !result || !completed || !query || this.state !== SearchUIState.Idle || this.triggerQueryDelayer.isTriggered() || this.devforgeCompletedGeneration !== this.devforgeSearchGeneration || this.devforgeCompletedInputs !== this.devforgeSearchInputs()) {
++			return { status: 'not_ready' as const };
++		}
++		if (completed.limitHit) {
++			return { status: 'incomplete' as const };
++		}
++		if (query.pattern !== input.getValue() || !!query.isRegExp !== input.getRegex() || !!query.isCaseSensitive !== input.getCaseSensitive() || !!query.isWordMatch !== input.getWholeWords()) {
++			return { status: 'not_ready' as const };
++		}
++		const files = result.matches(false);
++		if (files.length > 1000 || result.count(true) > 10000) {
++			return { status: 'too_large' as const };
++		}
++		if (files.some(file => file.matches().some(match => isIMatchInNotebook(match)))) {
++			return { status: 'unsupported' as const, reason: 'notebook_matches' };
++		}
++		if (files.some(file => file.hasReadonlyMatches())) {
++			return { status: 'unsupported' as const, reason: 'readonly_matches' };
++		}
++		return {
++			status: 'ready' as const,
++			query: input.getValue(), replacement: this.searchWidget.getReplaceValue(),
++			include: this.inputPatternIncludes.getValue(), exclude: this.inputPatternExcludes.getValue(),
++			regex: input.getRegex(), caseSensitive: input.getCaseSensitive(), wholeWord: input.getWholeWords(),
++			preserveCase: this.searchWidget.replaceInput?.getPreserveCase() ?? false,
++			onlyOpenEditors: this.inputPatternIncludes.onlySearchInOpenEditors(), onlyChangedFiles: this.inputPatternIncludes.onlySearchInChangedFiles(),
++			useExcludesAndIgnoreFiles: this.inputPatternExcludes.useExcludesAndIgnoreFiles(),
++			files: files.map(file => ({ uri: file.resource.toString(), count: file.count(), matches: file.matches().map(match => {
++				const preview = match.preview();
++				return { range: match.range(), line: match.range().startLineNumber, contextBefore: preview.before, before: preview.inside, after: match.replaceString, contextAfter: preview.after };
++			}) }))
++		};
++	}
++
++	/** Open VS Code's own pending-replacement diff for a result in the active search. */
++	public async devforgeOpenSearchFile(uri: string, expected: string): Promise<boolean> {
++		if (expected.length > 20_000_000 || (await this.devforgeCaptureSearchReview()).snapshot !== expected) {
++			return false;
++		}
++		const file = this.searchResult.matches(false).find(match => match.resource.toString() === uri);
++		if (!file || file.matches().length === 0) {
++			return false;
++		}
++		await this.replaceService.openReplacePreview(file, false, false, true);
++		return true;
++	}
++
++	/** Capture native result state and file versions for a later user decision. */
++	public async devforgeCaptureSearchReview(): Promise<{ status: string; snapshot?: string }> {
++		if (!this.workspaceTrustManagementService.isWorkspaceTrusted() || this.contextService.getWorkspace().folders.length !== 1) {
++			return { status: 'unavailable' };
++		}
++		const workspaceRoot = this.contextService.getWorkspace().folders[0].uri;
++		if (workspaceRoot.scheme !== 'file' && workspaceRoot.scheme !== 'vscode-remote') {
++			return { status: 'unavailable' };
++		}
++		const before = this.devforgeSearchSnapshot();
++		if (before.status !== 'ready') {
++			return { status: before.status };
++		}
++		try {
++			const versions: { uri: string; mtime: number; size: number; etag: string; version: number | null; digest: string }[] = [];
++			let totalBytes = 0;
++			for (const file of before.files) {
++				const resource = URI.parse(file.uri);
++				if (resource.scheme !== workspaceRoot.scheme || resource.authority !== workspaceRoot.authority || !this.contextService.getWorkspaceFolder(resource)) {
++					throw new Error('Only files in the active workspace are supported.');
++				}
++				const stat = await this.fileService.stat(resource);
++				totalBytes += stat.size;
++				if (stat.size > 10_000_000 || totalBytes > 100_000_000) {
++					return { status: 'too_large' };
++				}
++				const model = this.textFileService.files.get(resource);
++				const version = model?.isDirty() ? model.textEditorModel?.getVersionId() ?? null : null;
++				const content = await this.fileService.readFile(resource);
++				const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(content.value.buffer)))).map(byte => byte.toString(16).padStart(2, '0')).join('');
++				const verified = await this.fileService.stat(resource);
++				const currentModel = this.textFileService.files.get(resource);
++				const currentVersion = currentModel?.isDirty() ? currentModel.textEditorModel?.getVersionId() ?? null : null;
++				if (stat.etag !== verified.etag || version !== currentVersion) {
++					return { status: 'changed' };
++				}
++				versions.push({ uri: file.uri, mtime: stat.mtime, size: stat.size, etag: stat.etag, version, digest });
++			}
++			const after = this.devforgeSearchSnapshot();
++			if (JSON.stringify(before) !== JSON.stringify(after)) {
++				return { status: 'changed' };
++			}
++			return { status: 'ready', snapshot: JSON.stringify({ workspace: this.contextService.getWorkspace().id, workspaceUri: workspaceRoot.toString(), search: before, versions }) };
++		} catch {
++			return { status: 'unavailable' };
++		}
++	}
++
++	/** Require a fresh native confirmation and reject a changed result before replacement. */
++	public devforgeCancelSearchReview(operationId: string): boolean {
++		for (const [id, created] of this.devforgeCancelledOperations) {
++			if (Date.now() - created > 600_000) {
++				this.devforgeCancelledOperations.delete(id);
++			}
++		}
++		if (!/^[0-9a-f-]{36}$/i.test(operationId) || this.devforgeCancelledOperations.size >= 100) {
++			return false;
++		}
++		this.devforgeCancelledOperations.set(operationId, Date.now());
++		return true;
++	}
++
++	public async devforgeApplySearchReview(expected: string, uri: string | undefined, operationId: string, matchIndex?: number): Promise<{ status: string; reason?: string }> {
++		if (!/^[0-9a-f-]{36}$/i.test(operationId)) {
++			return { status: 'invalid' };
++		}
++		try {
++			return await this.devforgeApplySearchReviewOnce(expected, uri, operationId, matchIndex);
++		} finally {
++			this.devforgeCancelledOperations.delete(operationId);
++		}
++	}
++
++	private async devforgeApplySearchReviewOnce(expected: string, uri: string | undefined, operationId: string, matchIndex?: number): Promise<{ status: string; reason?: string }> {
++		if (expected.length > 20_000_000 || (uri !== undefined && uri.length > 4096)) {
++			return { status: 'invalid' };
++		}
++		if (this.devforgeCancelledOperations.has(operationId)) {
++			return { status: 'cancelled' };
++		}
++		const current = await this.devforgeCaptureSearchReview();
++		if (current.status !== 'ready' || current.snapshot !== expected) {
++			return { status: 'changed', reason: current.status === 'ready' ? 'snapshot_mismatch' : `capture_${current.status}` };
++		}
++		const files = this.searchResult.matches(false);
++		const selected = uri === undefined ? files : files.filter(file => file.resource.toString() === uri);
++		if (!selected.length) {
++			return { status: 'empty' };
++		}
++		const match = matchIndex === undefined ? undefined : selected.length === 1 ? selected[0].matches()[matchIndex] : undefined;
++		if (matchIndex !== undefined && !match) { return { status: 'changed' }; }
++		const occurrences = match ? 1 : selected.reduce((sum, file) => sum + file.count(), 0);
++		const expectedTexts: { resource: URI; text: string; version: number }[] = [];
++		try {
++			for (const file of selected) {
++				const resolved = await this.textFileService.files.resolve(file.resource);
++				const model = resolved.textEditorModel;
++				if (!model) {
++					return { status: 'unavailable' };
++				}
++				const version = model.getVersionId();
++				let text = model.getValue();
++				const edits = (match ? [match] : file.matches()).map(item => ({ start: model.getOffsetAt(item.range().getStartPosition()), end: model.getOffsetAt(item.range().getEndPosition()), text: item.replaceString })).sort((a, b) => b.start - a.start);
++				let nextStart = text.length;
++				for (const edit of edits) {
++					if (edit.end > nextStart || edit.start > edit.end) {
++						return { status: 'unavailable' };
++					}
++					text = text.slice(0, edit.start) + edit.text + text.slice(edit.end);
++					nextStart = edit.start;
++				}
++				if (model.getVersionId() !== version) {
++					return { status: 'changed' };
++				}
++				expectedTexts.push({ resource: file.resource, text, version });
++			}
++		} catch {
++			return { status: 'unavailable' };
++		}
++		const confirmation = await this.dialogService.confirm({
++			title: nls.localize('devforge.replace.confirm.title', "Replace Reviewed Matches"),
++			message: this.buildReplaceAllConfirmationMessage(occurrences, selected.length, this.searchWidget.getReplaceValue()),
++			primaryButton: nls.localize({ key: 'devforge.replace.confirm.button', comment: ['&& denotes a mnemonic'] }, "&&Replace")
++		});
++		if (!confirmation.confirmed) {
++			return { status: 'cancelled' };
++		}
++		if (this.devforgeCancelledOperations.has(operationId)) {
++			return { status: 'cancelled' };
++		}
++		const confirmed = await this.devforgeCaptureSearchReview();
++		if (confirmed.status !== 'ready' || confirmed.snapshot !== expected) {
++			return { status: 'changed' };
++		}
++		for (const expectedText of expectedTexts) {
++			if (this.textFileService.files.get(expectedText.resource)?.textEditorModel?.getVersionId() !== expectedText.version) {
++				return { status: 'changed' };
++			}
++		}
++		if (this.devforgeCancelledOperations.has(operationId)) {
++			return { status: 'cancelled' };
++		}
++		let devforgeApplyPhase = 'prepare';
++		try {
++			const currentFiles = uri === undefined ? this.searchResult.matches(false) : this.searchResult.matches(false).filter(file => file.resource.toString() === uri);
++			if (currentFiles.length !== expectedTexts.length) {
++				return { status: 'changed' };
++			}
++			const versions = new Map(expectedTexts.map(item => [item.resource.toString(), item.version]));
++			const selectedMatch = matchIndex === undefined ? undefined : currentFiles[0]?.matches()[matchIndex];
++			if (matchIndex !== undefined && (!selectedMatch || selectedMatch !== match)) { return { status: 'changed' }; }
++			devforgeApplyPhase = 'apply';
++			// Bulk edit can report synchronously; defer until the progress service has initialized its task promise.
++			await this.progressService.withProgress({ location: this.getProgressLocation(), delay: 100, total: occurrences }, progress => Promise.resolve().then(() => this.replaceService.replaceReviewed(selectedMatch ?? currentFiles, versions, progress)));
++			devforgeApplyPhase = 'refresh';
++			// Model change events can already remove a file when its last match is
++			// replaced. Only remove results that are still in the live search tree.
++			const remainingFiles = this.searchResult.matches(false);
++			if (selectedMatch) {
++				if (remainingFiles.includes(currentFiles[0]) && currentFiles[0].matches().includes(selectedMatch)) {
++					currentFiles[0].remove(selectedMatch);
++				}
++			} else {
++				const remainingSelected = currentFiles.filter(file => remainingFiles.includes(file));
++				if (remainingSelected.length) { this.searchResult.remove(remainingSelected); }
++			}
++			await this.queueRefreshTree();
++			devforgeApplyPhase = 'verify';
++			for (const expectedText of expectedTexts) {
++				const resolved = await this.textFileService.files.resolve(expectedText.resource);
++				if (resolved.textEditorModel?.getValue() !== expectedText.text) {
++					return { status: 'verification_failed', reason: 'content_mismatch' };
++				}
++			}
++			return { status: 'applied' };
++		} catch (error) {
++			this.logService.error(`DevForge native replacement failed during ${devforgeApplyPhase}`, error);
++			return { status: 'failed', reason: devforgeApplyPhase };
++		}
++	}
++
+ 	get model(): ISearchModel {
+ 		return this.viewModel;
+ 	}
+@@ -813,6 +1120,12 @@ export class SearchView extends ViewPane
+ 		if (this.viewModel.searchResult.count() === 0) {
+ 			return;
+ 		}
++		// In guided mode the extension captures this native result tree and only
++		// applies the reviewed snapshot after an explicit local decision.
++		if (this.configurationService.getValue<boolean>('devforge.guidedSearch.enabled')) {
++			void this.commandService.executeCommand('devforge.reviewNativeSearch').catch(error => this.notificationService.error(error));
++			return;
++		}
+ 
+ 		const occurrences = this.viewModel.searchResult.count();
+ 		const fileCount = this.viewModel.searchResult.fileCount();
+@@ -1379,7 +1692,9 @@ export class SearchView extends ViewPane
+ 
+ 		const widgetHeight = dom.getTotalHeight(this.searchWidgetsContainerElement);
+ 		const messagesHeight = dom.getTotalHeight(this.messagesElement);
+-		this.tree.layout(this.size.height - widgetHeight - messagesHeight, this.size.width - 28);
++		const guidance = this.container.querySelector<HTMLElement>('.devforge-guidance-message');
++		const guidanceHeight = guidance ? dom.getTotalHeight(guidance) : 0;
++		this.tree.layout(Math.max(0, this.size.height - widgetHeight - messagesHeight - guidanceHeight), this.size.width - 28);
+ 	}
+ 
+ 	protected override layoutBody(height: number, width: number): void {
+@@ -1592,10 +1907,11 @@ export class SearchView extends ViewPane
+ 		if (options.triggeredOnType && !this.searchConfig.searchOnType) { return; }
+ 
+ 		if (!this.pauseSearching) {
++			const generation = ++this.devforgeSearchGeneration;
+ 
+ 			const delay = options.triggeredOnType ? options.delay : 0;
+ 			this.triggerQueryDelayer.trigger(() => {
+-				this._onQueryChanged(options.preserveFocus, options.triggeredOnType, options.shouldKeepAIResults, options.shouldUpdateAISearch);
++				this._onQueryChanged(options.preserveFocus, options.triggeredOnType, options.shouldKeepAIResults, options.shouldUpdateAISearch, generation);
+ 			}, delay);
+ 		}
+ 	}
+@@ -1608,7 +1924,12 @@ export class SearchView extends ViewPane
+ 		return this.inputPatternIncludes.getValue().trim();
+ 	}
+ 
+-	private _onQueryChanged(preserveFocus: boolean, triggeredOnType = false, shouldKeepAIResults = false, shouldUpdateAISearch = false): void {
++	private devforgeSearchInputs(): string {
++		const input = this.searchWidget?.searchInput;
++		return JSON.stringify([input?.getValue(), input?.getRegex(), input?.getCaseSensitive(), input?.getWholeWords(), this._getIncludePattern(), this._getExcludePattern(), this.inputPatternIncludes.onlySearchInOpenEditors(), this.inputPatternIncludes.onlySearchInChangedFiles(), this.inputPatternExcludes.useExcludesAndIgnoreFiles()]);
++	}
++
++	private _onQueryChanged(preserveFocus: boolean, triggeredOnType = false, shouldKeepAIResults = false, shouldUpdateAISearch = false, generation = this.devforgeSearchGeneration): void {
+ 		if (!(this.searchWidget.searchInput?.inputBox.isInputValid())) {
+ 			return;
+ 		}
+@@ -1627,6 +1948,7 @@ export class SearchView extends ViewPane
+ 		const useExcludesAndIgnoreFiles = this.inputPatternExcludes.useExcludesAndIgnoreFiles();
+ 		const onlySearchInOpenEditors = this.inputPatternIncludes.onlySearchInOpenEditors();
+ 		const onlySearchInChangedFiles = this.inputPatternIncludes.onlySearchInChangedFiles();
++		const devforgeInputs = this.devforgeSearchInputs();
+ 
+ 		if (contentPattern.length === 0) {
+ 			this.clearSearchResults(false);
+@@ -1702,7 +2024,7 @@ export class SearchView extends ViewPane
+ 				this.tree.collapse(this.searchResult.aiTextSearchResult);
+ 			}
+ 
+-			this.onQueryTriggered(query, options, excludePatternText, includePatternText, triggeredOnType, shouldKeepAIResults, shouldUpdateAISearch);
++			this.onQueryTriggered(query, options, excludePatternText, includePatternText, triggeredOnType, shouldKeepAIResults, shouldUpdateAISearch, generation, devforgeInputs);
+ 
+ 			if (!preserveFocus) {
+ 				this.searchWidget.focus(false, undefined, true); // focus back to input field
+@@ -1732,7 +2054,7 @@ export class SearchView extends ViewPane
+ 		});
+ 	}
+ 
+-	private onQueryTriggered(query: ITextQuery, options: ITextQueryBuilderOptions, excludePatternText: string, includePatternText: string, triggeredOnType: boolean, shouldKeepAIResults: boolean, shouldUpdateAISearch: boolean): void {
++	private onQueryTriggered(query: ITextQuery, options: ITextQueryBuilderOptions, excludePatternText: string, includePatternText: string, triggeredOnType: boolean, shouldKeepAIResults: boolean, shouldUpdateAISearch: boolean, generation: number, devforgeInputs: string): void {
+ 		this.addToSearchHistoryDelayer.trigger(() => {
+ 			this.searchWidget.searchInput?.onSearchSubmit();
+ 			this.inputPatternExcludes.onSearchSubmit();
+@@ -1745,7 +2067,7 @@ export class SearchView extends ViewPane
+ 		}
+ 
+ 		this.currentSearchQ = this.currentSearchQ
+-			.then(() => this.doSearch(query, excludePatternText, includePatternText, triggeredOnType, shouldKeepAIResults, shouldUpdateAISearch))
++			.then(() => this.doSearch(query, excludePatternText, includePatternText, triggeredOnType, shouldKeepAIResults, shouldUpdateAISearch, generation, devforgeInputs))
+ 			.then(() => undefined, () => undefined);
+ 	}
+ 
+@@ -1971,7 +2293,8 @@ export class SearchView extends ViewPane
+ 		});
+ 	}
+ 
+-	private doSearch(query: ITextQuery, excludePatternText: string, includePatternText: string, triggeredOnType: boolean, shouldKeepAIResults: boolean, shouldUpdateAISearch: boolean): Thenable<void> {
++	private doSearch(query: ITextQuery, excludePatternText: string, includePatternText: string, triggeredOnType: boolean, shouldKeepAIResults: boolean, shouldUpdateAISearch: boolean, generation: number, devforgeInputs: string): Thenable<void> {
++		this.devforgeCompletedGeneration = -1;
+ 		let progressComplete: () => void;
+ 		this.progressService.withProgress({ location: this.getProgressLocation(), delay: triggeredOnType ? 300 : 0 }, _progress => {
+ 			return new Promise<void>(resolve => progressComplete = resolve);
+@@ -2009,14 +2332,18 @@ export class SearchView extends ViewPane
+ 			this.getKeywordSuggestions();
+ 		}
+ 
+-		return result.asyncResults.then((complete) => {
++		return result.asyncResults.then(async (complete) => {
+ 			clearTimeout(slowTimer);
+ 			const config = this.configurationService.getValue<ISearchConfigurationProperties>('search').searchView.semanticSearchBehavior;
+ 			if (complete.results.length === 0 && config === SemanticSearchBehavior.RunOnEmpty) {
+ 				this.logService.info(`SearchView: Requesting semantic results on empty search.`);
+ 				this.model.searchResult.aiTextSearchResult.hidden = false;
+ 			}
+-			return this.onSearchComplete(progressComplete, excludePatternText, includePatternText, complete);
++			await this.onSearchComplete(progressComplete, excludePatternText, includePatternText, complete);
++			if (complete.exit !== SearchCompletionExitCode.NewSearchStarted && generation === this.devforgeSearchGeneration && devforgeInputs === this.devforgeSearchInputs()) {
++				this.devforgeCompletedGeneration = generation;
++				this.devforgeCompletedInputs = devforgeInputs;
++			}
+ 		}, (e) => {
+ 			clearTimeout(slowTimer);
+ 			return this.onSearchError(e, progressComplete, excludePatternText, includePatternText);
+Index: devforgeos-integration/lib/vscode/src/vs/workbench/contrib/onboarding/browser/spotlight/spotlightOverlay.ts
+===================================================================
+--- devforgeos-integration.orig/lib/vscode/src/vs/workbench/contrib/onboarding/browser/spotlight/spotlightOverlay.ts
++++ devforgeos-integration/lib/vscode/src/vs/workbench/contrib/onboarding/browser/spotlight/spotlightOverlay.ts
+@@ -58,6 +58,8 @@ export interface ISpotlightContent {
+ export interface ISpotlightShowOptions {
+ 	readonly placement?: SpotlightPlacement;
+ 	readonly allowTargetInteraction?: boolean;
++	/** Leave keyboard focus where it was when showing guidance. */
++	readonly preserveFocus?: boolean;
+ 	readonly padding?: number;
+ 	readonly hideNext?: boolean;
+ 	readonly targetOverlayVisible?: boolean;
+@@ -85,6 +87,7 @@ export class SpotlightOverlay extends Di
+ 	private readonly _callout: HTMLElement;
+ 
+ 	private readonly _title: HTMLElement;
++	private readonly _devforgeClose: HTMLButtonElement;
+ 	private readonly _description: HTMLElement;
+ 	private readonly _counter: HTMLElement;
+ 	private readonly _descriptionRenderStore = this._register(new DisposableStore());
+@@ -141,6 +144,12 @@ export class SpotlightOverlay extends Di
+ 
+ 		const header = append(this._callout, $('.spotlight-callout-header'));
+ 		this._title = append(header, $('h2.spotlight-callout-title'));
++		this._devforgeClose = append(header, $('button')) as HTMLButtonElement;
++		this._devforgeClose.type = 'button';
++		this._devforgeClose.textContent = '×';
++		this._devforgeClose.setAttribute('aria-label', localize('spotlight.closeGuidance', 'Close guidance'));
++		this._devforgeClose.style.display = 'none';
++		this._register(addDisposableListener(this._devforgeClose, EventType.CLICK, () => this._onDidSkip.fire(OnboardingDismissReason.SkipButton)));
+ 		this._title.id = 'spotlight-callout-title';
+ 		this._callout.setAttribute('aria-labelledby', this._title.id);
+ 
+@@ -299,7 +308,21 @@ export class SpotlightOverlay extends Di
+ 
+ 		// Move focus to the spotlighted control (so keyboard users can activate it
+ 		// to advance) or, otherwise, into the callout's primary action.
+-		this._focus(hideNext ? focusElement : this._nextButton.element);
++		if (!options.preserveFocus) {
++			this._focus(hideNext ? focusElement : this._nextButton.element);
++		}
++	}
++
++	/** Make guidance non-blocking without changing regular onboarding. */
++	setBackdropVisible(visible: boolean): void {
++		for (const blocker of this._blockers) {
++			blocker.style.background = visible ? '' : 'transparent';
++			blocker.style.pointerEvents = visible ? '' : 'none';
++		}
++	}
++
++	setTitleCloseButton(visible: boolean): void {
++		this._devforgeClose.style.display = visible ? '' : 'none';
+ 	}
+ 
+ 	/** Prevents duplicate activation while waiting for an action to be accepted. */

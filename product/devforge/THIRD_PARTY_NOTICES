@@ -1,0 +1,43 @@
+DevForge third-party provenance
+==============================
+
+DevForge original source is MIT licensed; see LICENSE. This does not change the
+licenses of upstream components.
+
+Runtime dependencies include Eclipse Theia 1.77.1 packages, declared under:
+EPL-2.0 OR GPL-2.0-only WITH Classpath-exception-2.0.
+Source: https://github.com/eclipse-theia/theia
+License: https://www.eclipse.org/legal/epl-2.0/
+Preserve upstream notices and provide corresponding covered source when required
+for distribution. Theia is consumed through published packages; no files are
+forked or copied into DevForge source. The independently authored adapter uses
+its published extension interfaces and a pinned protected server method.
+
+@modelcontextprotocol/sdk 1.32.2: MIT, Copyright (c) 2024 Anthropic, PBC.
+Source: https://github.com/modelcontextprotocol/typescript-sdk
+Its included license text is retained in licenses/mcp-sdk-MIT.txt.
+
+zod 4.6.7: MIT. Source: https://github.com/colinhacks/zod
+TypeScript: Apache-2.0. Source: https://github.com/microsoft/TypeScript
+Additional direct/transitive dependencies retain their own notices and license
+files in installed packages. See research/dependency-inventory.json for observed
+package metadata. This file is a provenance summary, not full release notices.
+
+Design/source references not copied, linked as dependencies, or bundled:
+- Serena current application: GPL-3.0-or-later; SolidLSP: MIT. See the reviewed
+  root LICENSE and exact revision in research/upstream-audit.md.
+- BifrostMCP: AGPL-3.0 according to its GitHub license metadata.
+- AlwaysHC/vscode-lsp-mcp-bridge: MIT according to its GitHub license metadata.
+- JetBrains MCP: documentation reference only; no redistribution rights assumed.
+- VS Code API/LSP: interface/design references. The workbench integration patch
+  under integrations/vscode/workbench modifies Code - OSS, Copyright (c)
+  Microsoft Corporation, MIT licensed, at revision
+  fd90a6deb021003d28f232fd2199a70348aa3d28. Source and license:
+  https://github.com/microsoft/vscode/tree/fd90a6deb021003d28f232fd2199a70348aa3d28
+  https://github.com/microsoft/vscode/blob/fd90a6deb021003d28f232fd2199a70348aa3d28/LICENSE.txt
+  Retain the upstream license and copyright notice in distributions. No
+  Microsoft-branded IDE, proprietary extension, marketplace access or remote
+  server component is bundled here.
+
+Before commercial binary/browser distribution, assemble complete artifact-specific notices
+and source offers, review extension licenses and generate an artifact SBOM.

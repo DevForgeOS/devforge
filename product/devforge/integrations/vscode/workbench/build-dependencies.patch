@@ -1,0 +1,69 @@
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index f7685502..aee86765 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -176,7 +176,7 @@ overrides:
+   '@azure/msal-node-extensions@5.3.2>keytar': file:extensions/microsoft-authentication/packageMocks/keytar
+   pdfjs-dist>@napi-rs/canvas: '-'
+ 
+-packageExtensionsChecksum: sha256-hEMMTAFgGzw4mGnzRRe054b9j0b0pAas190lwXAci5s=
++packageExtensionsChecksum: sha256-+FW8J0qhcm5e6P+oyuQxHBveap5KE6hK0qrSYVVNy3k=
+ 
+ pnpmfileChecksum: sha256-RvI1MUtrmmQk7tkmroskFwrMO+nsJ522YtxOLkd6hCs=
+ 
+@@ -16568,6 +16568,7 @@ snapshots:
+       '@microsoft/fast-element': 1.14.0
+       '@microsoft/fast-foundation': 2.50.0
+       '@microsoft/fast-react-wrapper': 0.3.25(react@17.0.2)
++      '@microsoft/fast-web-utilities': 5.4.1
+       react: 17.0.2
+       tslib: 2.8.1
+ 
+@@ -20426,9 +20427,11 @@ snapshots:
+   mermaid@12.2.0:
+     dependencies:
+       '@braintree/sanitize-url': 7.1.2
++      '@iconify/types': 2.0.0
+       '@iconify/utils': 3.1.0
+       '@mermaid-js/parser': 2.0.1
+       '@types/d3': 7.4.3
++      '@types/d3-selection': 3.0.11
+       '@upsetjs/venn.js': 2.0.0
+       chevrotain: 13.2.0
+       cytoscape: 3.34.1
+@@ -20436,6 +20439,7 @@ snapshots:
+       cytoscape-fcose: 2.2.0(cytoscape@3.34.1)
+       d3: 7.9.0
+       d3-sankey: 0.12.3
++      d3-selection: 3.0.0
+       dagre-d3-es: 7.0.14
+       dayjs: 1.11.23
+       dompurify: 3.4.17
+@@ -20447,6 +20451,7 @@ snapshots:
+       roughjs: 4.6.6
+       stylis: 4.3.6
+       ts-dedent: 2.2.0
++      type-fest: 5.7.0
+       uuid: 11.1.1
+ 
+   micromark-core-commonmark@2.0.3:
+diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
+index a0190ecf..10c9b167 100644
+--- a/pnpm-workspace.yaml
++++ b/pnpm-workspace.yaml
+@@ -149,6 +149,15 @@ overrides:
+ # version gets the one of its @microsoft/applicationinsights-web-basic, which the extensions bundle
+ # anyway, instead of the one that pnpm happens to hoist for the whole workspace.
+ packageExtensions:
++  '@vscode/webview-ui-toolkit@1.4.0':
++    dependencies:
++      '@microsoft/fast-web-utilities': 5.4.1
++  'mermaid@12.2.0':
++    dependencies:
++      '@iconify/types': 2.0.0
++      '@types/d3-selection': 3.0.11
++      d3-selection: 3.0.0
++      type-fest: 5.7.0
+   '@vscode/extension-telemetry':
+     dependencies:
+       '@microsoft/applicationinsights-common': ^3.3.4

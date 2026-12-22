@@ -1,0 +1,56 @@
+{
+  "name": "@devforge/theia-adapter",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/ide"
+  ],
+  "type": "module",
+  "description": "Provider-independent IDE operations with a native Theia MCP adapter",
+  "license": "MIT",
+  "files": [
+    "lib",
+    "packages",
+    "THIRD_PARTY_NOTICES"
+  ],
+  "theiaExtensions": [
+    {
+      "frontend": "lib/packages/adapters/theia/frontend-module",
+      "backend": "lib/packages/adapters/theia/backend-module"
+    }
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run assistant:build && npm run build && node --test lib/tests/*.test.js && node --test tests/prompt-capture.test.mjs",
+    "test:live": "node tests/live-mcp.mjs",
+    "test:review": "node tests/live-review.mjs",
+    "test:learning": "node tests/live-learning.mjs",
+    "gallery:build": "node examples/interaction-gallery/build.mjs",
+    "gallery:verify": "node examples/interaction-gallery/verify.mjs",
+    "vscode:build": "node apps/vscode-extension/build.mjs",
+    "assistant:build": "node plugins/devforge-assistant/build.mjs",
+    "vscode:package": "node apps/vscode-extension/package.mjs",
+    "vscode:package:internal": "node apps/vscode-extension/package-internal.mjs",
+    "vscode:test": "node tests/vscode/run-host.mjs",
+    "ide:install": "npm install",
+    "ide:build": "npm run build --workspace @devforge/ide",
+    "ide:start": "npm start --workspace @devforge/ide --"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@theia/ai-mcp-server": "1.77.1",
+    "@theia/core": "1.77.1",
+    "@theia/editor": "1.77.1",
+    "@theia/monaco": "1.77.1",
+    "@theia/workspace": "1.77.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "1.107.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "svelte": "5.60.1",
+    "typescript": "^5.9.3"
+  }
+}

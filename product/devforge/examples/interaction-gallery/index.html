@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>DevForge · Interaction gallery</title>
+  <link rel="stylesheet" href="./gallery.css">
+  <script defer src="./gallery.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar"><div class="brand"><span class="brand-icon">D</span><span>DevForge <small>INTERACTION LAB</small></span></div><span class="offline">● &nbsp;Offline example</span></header>
+    <main>
+      <div class="intro"><div class="eyebrow">DESIGNED TO HELP YOU LEARN BY DOING</div><h1>Make the next step feel clear.</h1><p>Explore the first reusable interaction patterns for a friendlier development experience. Select an example to see how it feels.</p></div>
+      <section aria-labelledby="patterns-heading">
+        <div class="section-heading"><div><span class="eyebrow">THE COMPONENT CATALOG</span><h2 id="patterns-heading">Interactions, in context</h2></div><p>Examples use local sample content. No IDE actions are executed in this gallery.</p></div>
+        <div id="cards" class="cards"></div>
+      </section>
+      <section class="signal"><div class="signal-icon">↗</div><div><h2>From an AI signal to a human moment</h2><p>A validated event can bring the right learning surface forward. The editor remains in control of any actions and the user decides what happens next.</p></div></section>
+      <footer>DevForge interaction examples <span>Built for clear, portable experiences</span></footer>
+    </main>
+  </div>
+  <dialog id="learning-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-top"><span class="eyebrow">DEVFORGE LEARNING</span><button class="icon-button" type="button" id="dialog-close" aria-label="Close">×</button></div>
+    <div id="dialog-body"></div>
+    <div class="dialog-actions"><button id="previous" class="secondary" type="button">← Previous</button><span id="progress" aria-live="polite"></span><button id="next" class="primary" type="button">Next →</button></div>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,26 @@
+name: checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y libx11-dev libxkbfile-dev libsecret-1-dev
+      - run: npm ci
+      - run: npm test
+      - run: npm run ide:build
+      - run: npm run vscode:build
+      - run: npm run vscode:package
+      - run: node --test apps/standalone-ui/test.mjs
+      - run: node --test benchmarks/report.test.mjs
+      - run: npm ci --prefix apps/chatgpt-app
+      - run: npm run build --prefix apps/chatgpt-app
+      - run: npm test --prefix apps/chatgpt-app
+      - run: npm run gallery:build
+      - run: npm run gallery:verify

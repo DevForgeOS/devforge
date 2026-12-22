@@ -1,0 +1,17 @@
+{
+  "description": "Save supported Codex conversation events in this project's ignored .ai/chats directory.",
+  "hooks": {
+    "UserPromptSubmit": [{ "hooks": [{
+      "type": "command",
+      "command": "node \"$(git rev-parse --show-toplevel)/.ai/capture/codex-hook.mjs\"",
+      "commandWindows": "powershell -NoProfile -NonInteractive -Command \"node ((git rev-parse --show-toplevel) + '/.ai/capture/codex-hook.mjs')\"",
+      "timeout": 10
+    }] }],
+    "Stop": [{ "hooks": [{
+      "type": "command",
+      "command": "node \"$(git rev-parse --show-toplevel)/.ai/capture/codex-hook.mjs\"",
+      "commandWindows": "powershell -NoProfile -NonInteractive -Command \"node ((git rev-parse --show-toplevel) + '/.ai/capture/codex-hook.mjs')\"",
+      "timeout": 10
+    }] }]
+  }
+}

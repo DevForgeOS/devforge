@@ -4,16 +4,15 @@ Operating guide for coding agents in this repository. Commands and paths below a
 
 ## Purpose and status
 
-DevForge is a UI-first surface over VS Code for non-technical and new developers. The eventual product is a hosted DevSpace. VS Code is the engine. DevForge's own UI will be Svelte 5.
+DevForgeOS is a UI-first developer environment for non-technical and new developers. Code - OSS is the engine; the DevForge product source includes Svelte UI, the assistant bridge, and the extension.
 
-A first DevForge Guide extension exists under `extensions/devforge-guide`; it opens native Search and does not yet implement a verified dry run or Svelte UI. The original `main` baseline is a hard copy of [coder/code-server](https://github.com/coder/code-server) at `15047abf271f8705139e2bca056846db731c683c` (2026-11-30, `docs: fix broken anchors, extra H1s and an unclosed code span (#8149)`). It is not a GitHub fork. `package.json` is still `"name": "code-server"`. The Guide is not a Svelte UI; there is no Svelte dependency or DevForge product branding.
+A first DevForge Guide extension exists under `extensions/devforge-guide`. The assistant extension, Svelte UI, bridge and search review source are under `product/devforge`; see its `DEVFORGEOS-INTEGRATION.md` for provenance. An isolated Chromium test exercises the hosted review with a scripted MCP client, not a live model or remote Codex pairing. The original `main` baseline is a hard copy of [coder/code-server](https://github.com/coder/code-server) at `15047abf271f8705139e2bca056846db731c683c` (2026-11-30). It is not a GitHub fork. The root `package.json` is still `"name": "code-server"`; product branding is not complete.
 
 `upstream` is `https://github.com/coder/code-server.git`. That remote is local git config; it is not stored in the repository.
 
 Planned, and not started. Do not implement these unless the task is specifically that work:
 
 - DevForge names in the `product.json` rewrite in `ci/build/build-vscode.sh` (today it sets `nameShort`, `nameLong`, and `applicationName` to `code-server`)
-- The Svelte 5 UI
 
 ColdLight is the name of a future design system that will supply the base component contract for that UI. Its repository, package, tokens, and components are undecided. Do not invent them.
 
@@ -23,11 +22,14 @@ Open VSX is already the gallery in this baseline. `patches/marketplace.diff` set
 
 Node is `24.22.1` (`.node-version`). `package.json` asks for Node 24 and pins `pnpm@12.16.0`. npm is not the build tool (see the 4.146.0 note in `CHANGELOG.md`).
 
+The imported `product/devforge` has its own npm lockfile and uses npm for its extension build. DevForgeOS release packaging builds it automatically; `DEVFORGE_INTERNAL_BUILD=1` selects its internal diagnostics build.
+
 - `src/node/` — CLI and HTTP server. Entry is `src/node/entry.ts`. `package.json` `main` and `bin` point at the compiled `out/node/entry.js`. Routes are `src/node/routes/`. Default bind is `127.0.0.1:8080` (`src/node/cli.ts`).
 - `src/browser/` — code-server's own login and error pages, plus `src/browser/serviceWorker.ts`. This is not the VS Code workbench.
 - `src/common/` — small server modules that already live here (`emitter.ts`, `http.ts`, `util.ts`). Leave this directory. Do not add new top-level buckets modeled on it.
 - `lib/vscode` — gitlink, not a vendored tree. `.gitmodules` points at `https://github.com/microsoft/vscode`, commit `69047191fc427f2f92828279aae1d90d8eeda7ab`, which is tag `1.146.0`. `git submodule update --init` checks it out. The directory is empty until then.
-- `patches/` — quilt patches against `lib/vscode`. Application order is `patches/series` (31 diffs).
+- `patches/` — quilt patches against `lib/vscode`. Application order is `patches/series`.
+- `product/devforge/` — canonical DevForge extension, bridge, Svelte UI and associated product source, imported from devforge-app. Its own workspace and lockfile are separate from the code-server dependency graph.
 - `ci/build/`, `ci/dev/`, `ci/lib.sh` — build, test, and package scripts. `package.json` `scripts` only wrap them.
 - `test/unit/`, `test/scripts/`, `test/integration/`, `test/e2e/` — the four suites. Jest is a dependency of `test/package.json`, not the root, because VS Code's types collide with it otherwise. `ci/dev/test-unit.sh` runs `test/node_modules/.bin/jest` from the repo root so coverage still sees `src/`.
 - `docs/` — upstream code-server documentation. `docs/README.md` is the text code-server publishes (`ci/build/build-release.sh` copies it into `release/`). `docs/CONTRIBUTING.md` and `docs/MAINTAINING.md` describe Coder's project. Two paths they name are missing: `./ci/build/update.sh` and `ci/build/release-prep.sh` (`package.json` `release:prep` points at the latter). The script that updates the VS Code pin is `ci/build/update-vscode.sh`.

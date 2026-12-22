@@ -1,0 +1,39 @@
+{
+  "name": "devforge",
+  "displayName": "DevForge",
+  "description": "Visual guidance and IDE-native tools for AI-assisted development.",
+  "version": "0.1.47",
+  "type": "module",
+  "publisher": "EonsofStupid",
+  "repository": { "type": "git", "url": "https://github.com/EonsofStupid/devforge-app.git" },
+  "license": "MIT",
+  "engines": { "vscode": "^1.95.0" },
+  "categories": ["Other", "Education"],
+  "main": "./dist/extension.cjs",
+  "activationEvents": ["onStartupFinished", "onCommand:devforge.open", "onCommand:devforge.reviewFile", "onCommand:devforge.search", "onCommand:devforge.standaloneGuide", "onCommand:devforge.startBridge"],
+  "contributes": {
+    "mcpServerDefinitionProviders": [{ "id": "devforge.local", "label": "DevForge IDE" }],
+    "commands": [
+      { "command": "devforge.open", "title": "DevForge: Open Workspace" },
+      { "command": "devforge.toggleVisualAssist", "title": "DevForge: Toggle Visual Assist" },
+      { "command": "devforge.reviewFile", "title": "DevForge: Review File" },
+      { "command": "devforge.search", "title": "DevForge: Find and Replace" },
+      { "command": "devforge.openGuidedNativeSearch", "title": "DevForge: Open Guided VS Code Find and Replace" },
+      { "command": "devforge.guidedNativeSearch", "title": "DevForge: Guided Find and Replace" },
+      { "command": "devforge.reviewNativeSearch", "title": "DevForge: Review Current VS Code Search", "icon": "$(checklist)" },
+      { "command": "devforge.resetReviewPreferences", "title": "DevForge: Reset Review Preferences" },
+      { "command": "devforge.standaloneGuide", "title": "DevForge: Open Standalone Search Guide" },
+      { "command": "devforge.startBridge", "title": "DevForge: Start MCP Bridge and Copy Configuration" },
+      { "command": "devforge.copyPairedRelay", "title": "DevForge: Copy Paired MCP Relay Configuration" },
+      { "command": "devforge.copyPairedCodex", "title": "DevForge: Copy Paired Codex Configuration" },
+      { "command": "devforge.pairAssistantPlugin", "title": "DevForge: Pair Assistant Plugin" },
+      { "command": "devforge.copyClaudeConfig", "title": "DevForge: Copy Claude Desktop MCP Configuration" },
+      { "command": "devforge.copyCodexConfig", "title": "DevForge: Copy Codex MCP Configuration" },
+      { "command": "devforge.stopBridge", "title": "DevForge: Stop MCP Bridge" }
+    ],
+    "menus": { "explorer/context": [{ "command": "devforge.reviewFile", "when": "explorerResourceIsFolder == false", "group": "navigation" }], "view/title": [{ "command": "devforge.reviewNativeSearch", "when": "view == workbench.view.search", "group": "navigation@50" }] },
+    "configuration": { "title": "DevForge", "properties": { "devforge.assist.visualGuidance": { "type": "boolean", "scope": "application", "default": true, "description": "Show the DevForge Assist frame and contextual guidance during native search. Does not disable the search review or approval." }, "devforge.guidedSearch.enabled": { "type": "boolean", "scope": "application", "default": true, "description": "Guide native Find and Replace and review replacements before applying them in the DevForge workbench." } } },
+    "keybindings": [{ "command": "devforge.open", "key": "ctrl+shift+q" }, { "command": "devforge.openGuidedNativeSearch", "key": "ctrl+shift+h", "when": "config.devforge.guidedSearch.enabled" }]
+  },
+  "files": ["dist/**", "README.md", "LICENSE", "THIRD_PARTY_NOTICES"]
+}

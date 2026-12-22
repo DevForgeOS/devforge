@@ -1,6 +1,6 @@
 # DevForge
 
-DevForge is a UI-first surface over VS Code for non-technical and new developers. The longer-term product is a hosted DevSpace. VS Code is the engine underneath. The UI DevForge will add is Svelte 5.
+DevForgeOS is a UI-first developer environment built on Code - OSS and code-server. The DevForge assistant extension, MCP bridge and Svelte UI live in this repository alongside the hosted editor.
 
 ## Status
 
@@ -9,14 +9,17 @@ The original `main` baseline is a hard copy of [coder/code-server](https://githu
 Not built:
 
 - DevForge branding. `ci/build/build-vscode.sh` still writes `code-server` into VS Code's `product.json` at build time.
-- The Svelte 5 UI.
-- A hosted DevSpace.
+- A complete hosted DevSpace, including verified remote assistant pairing.
 
-The initial [DevForge Guide extension](extensions/devforge-guide/README.md) provides a short find-and-replace lesson and opens the native Search view on a user action. The release script includes it as a built-in extension. A Chromium test verifies opening the packaged Guide, opening Search, and navigating the lesson. A native dry-run gate and the complete guided workflow are not implemented.
+The initial [DevForge Guide extension](extensions/devforge-guide/README.md) provides a short find-and-replace lesson and opens the native Search view on a user action. A Chromium test verifies opening the packaged Guide, opening Search, and navigating the lesson. The [DevForge product source](product/devforge/DEVFORGEOS-INTEGRATION.md) contains the assistant bridge, Svelte views, and native search review. Release packaging includes both extensions.
+
+A separate Chromium test uses a scripted, authenticated MCP client against the hosted editor to request a native preview for a disposable file. It checks that sharing evidence requires a local decision, submits an advisory review from the test client, verifies cancellation leaves the file unchanged, and confirms that the approved replacement changes the file. The test disables workspace trust for its isolated fixture. It does not run an AI model or establish remote pairing or a live Codex conversation; those remain unverified.
+
+The standard release bundles the customer extension. Set `DEVFORGE_INTERNAL_BUILD=1` when running `pnpm run release` to bundle the internal extension with its developer diagnostics. The extension uses its own npm lockfile and existing VSIX build scripts; the release build fails if it cannot produce the selected extension.
 
 ColdLight is the planned design system for that UI. It is not in this repository, and its location is not decided.
 
-What builds today is code-server, using the upstream scripts. `docs/CONTRIBUTING.md` is that project's contributor guide. `AGENTS.md` is the guide for working in this repo, including the places those docs name scripts that are not in the tree. `docs/README.md` is still the code-server project description. `ci/build/build-release.sh` copies it into the release directory. This file does not replace that document.
+The hosted editor uses code-server's upstream scripts with DevForge extensions included in the release. `docs/CONTRIBUTING.md` is code-server's contributor guide; `AGENTS.md` covers this repository. `docs/README.md` remains the upstream project description and is copied into the release directory.
 
 The baseline already uses the Open VSX gallery when `EXTENSIONS_GALLERY` is unset (`patches/marketplace.diff`). That is code-server's behavior.
 
